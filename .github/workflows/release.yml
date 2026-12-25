@@ -1,6 +1,7 @@
 name: Publish Android release
 on:
   push:
+    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 permissions:
@@ -21,5 +22,5 @@ jobs:
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
           name: Sheiri ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ github.ref_type == 'tag' && contains(github.ref_name, '-') }}
           files: app/build/outputs/apk/debug/*.apk
