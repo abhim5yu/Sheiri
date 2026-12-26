@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -87,6 +88,7 @@ fun SheiriApp() {
     var prompts by remember { mutableStateOf(emptyList<Prompt>()) }
     var search by remember { mutableStateOf("") }
     var showEditor by remember { mutableStateOf(false) }
+    var editorCategory by remember { mutableStateOf("Writing") }
     val context = LocalContext.current
 
     val darkMode = androidx.compose.foundation.isSystemInDarkTheme()
@@ -155,6 +157,11 @@ fun SheiriApp() {
                     prompts = prompts,
                     search = search,
                     onSearchChange = { search = it },
+                    onSettingsClick = { page = "Settings" },
+                    onQuickCreate = { category ->
+                        editorCategory = category
+                        showEditor = true
+                    },
                     onCopy = { prompt ->
                         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         val clip = ClipData.newPlainText(prompt.title, prompt.text)
@@ -169,6 +176,7 @@ fun SheiriApp() {
 
         if (showEditor) {
             PromptEditor(
+                initialCategory = editorCategory,
                 onDismiss = { showEditor = false },
                 onSave = { title, text, category, images ->
                     prompts = prompts + Prompt(
@@ -187,6 +195,8 @@ private fun HomeScreen(
     prompts: List<Prompt>,
     search: String,
     onSearchChange: (String) -> Unit,
+    onSettingsClick: () -> Unit,
+    onQuickCreate: (String) -> Unit,
     onCopy: (Prompt) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -199,12 +209,26 @@ private fun HomeScreen(
     Column(
         modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 22.dp)
     ) {
-        Text(
-            "sheiri",
-            style = MaterialTheme.typography.headlineLarge,
-            fontWeight = FontWeight.Black,
-            color = Ink
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "sheiri",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Black,
+                color = Ink
+            )
+            IconButton(
+                onClick = onSettingsClick,
+                modifier = Modifier.size(48.dp).background(
+                    LocalSheiriPalette.current.searchFill, CircleShape
+                )
+            ) {
+                Icon(Icons.Default.Tune, contentDescription = "Settings", tint = Muted)
+            }
+        }
         Spacer(Modifier.height(22.dp))
         TextField(
             value = search,
@@ -239,20 +263,16 @@ private fun HomeScreen(
         )
         Spacer(Modifier.height(14.dp))
 
-        if (filtered.isEmpty()) {
+        if (filtered.isEmpty() && prompts.isEmpty() && search.isBlank()) {
+            Box(
+                Modifier.fillMaxWidth().weight(1f).padding(bottom = 76.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                EmptyPromptLibraryCard(onQuickCreate)
+            }
+        } else if (filtered.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Default.BookmarkBorder, null, tint = Muted, modifier = Modifier.size(38.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        if (search.isBlank()) "Your saved prompts will appear here" else "No prompts found",
-                        color = Muted
-                    )
-                    if (search.isBlank()) {
-                        Text("Create a prompt and attach reference images.", color = Muted,
-                            style = MaterialTheme.typography.bodySmall)
-                    }
-                }
+                Text("No prompts found", color = Muted)
             }
         } else {
             LazyColumn(
@@ -264,6 +284,84 @@ private fun HomeScreen(
                     PromptCard(prompt, onCopy)
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun EmptyPromptLibraryCard(onQuickCreate: (String) -> Unit) {
+    val palette = LocalSheiriPalette.current
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        color = palette.card.copy(alpha = 0.72f),
+        border = BorderStroke(1.dp, palette.divider)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Box(
+                Modifier.size(68.dp).clip(CircleShape).background(palette.chip),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Default.BookmarkBorder,
+                    contentDescription = null,
+                    tint = palette.lime,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
+            Spacer(Modifier.height(2.dp))
+            Text(
+                "Your saved prompts will appear here",
+                color = palette.ink,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                "Create a prompt and attach reference images.",
+                color = palette.muted,
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+            ) {
+                EmptyStateAction("Image generation", palette) {
+                    onQuickCreate("Image generation")
+                }
+                EmptyStateAction("Writing assistant", palette) {
+                    onQuickCreate("Writing assistant")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyStateAction(
+    label: String,
+    palette: SheiriPalette,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = palette.chip,
+        border = BorderStroke(1.dp, palette.divider)
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, tint = palette.lime,
+                modifier = Modifier.size(19.dp))
+            Text(label, color = palette.ink, style = MaterialTheme.typography.labelLarge,
+                maxLines = 1)
         }
     }
 }
@@ -325,16 +423,17 @@ private fun PromptCard(prompt: Prompt, onCopy: (Prompt) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun PromptEditor(
+    initialCategory: String = "Writing",
     onDismiss: () -> Unit,
     onSave: (String, String, String, List<Uri>) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Writing") }
+    var category by remember { mutableStateOf(initialCategory) }
     var customCategory by remember { mutableStateOf("") }
     var showCustomCategory by remember { mutableStateOf(false) }
     var images by remember { mutableStateOf(emptyList<Uri>()) }
-    val categories = listOf("Writing", "Coding", "Marketing")
+    val categories = listOf("Writing", "Coding", "Marketing", "Image generation", "Writing assistant")
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(10)
     ) { selected -> images = (images + selected).distinct() }
