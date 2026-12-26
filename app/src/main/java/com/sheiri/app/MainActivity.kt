@@ -206,7 +206,7 @@ private fun HomeScreen(
             color = Ink
         )
         Spacer(Modifier.height(22.dp))
-        OutlinedTextField(
+        TextField(
             value = search,
             onValueChange = onSearchChange,
             modifier = Modifier.fillMaxWidth(),
@@ -221,11 +221,13 @@ private fun HomeScreen(
             },
             singleLine = true,
             shape = CircleShape,
-            colors = OutlinedTextFieldDefaults.colors(
+            colors = TextFieldDefaults.colors(
                 unfocusedContainerColor = LocalSheiriPalette.current.searchFill,
                 focusedContainerColor = LocalSheiriPalette.current.searchFill,
-                unfocusedBorderColor = Color.Transparent,
-                focusedBorderColor = Color.Transparent
+                disabledContainerColor = LocalSheiriPalette.current.searchFill,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent
             )
         )
         Spacer(Modifier.height(30.dp))
@@ -365,13 +367,13 @@ private fun PromptEditor(
         ) {
             Text("New prompt", style = MaterialTheme.typography.headlineMedium,
                 fontWeight = FontWeight.Bold, color = Ink)
-            OutlinedTextField(
+            TextField(
                 value = title, onValueChange = { title = it },
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = { Text("Prompt title") }, singleLine = true,
                 shape = RoundedCornerShape(14.dp), colors = editorFieldColors()
             )
-            OutlinedTextField(
+            TextField(
                 value = text, onValueChange = { text = it },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
                 placeholder = { Text("Prompt text") }, minLines = 5,
@@ -469,7 +471,7 @@ private fun PromptEditor(
             onDismissRequest = { showCustomCategory = false },
             title = { Text("New category") },
             text = {
-                OutlinedTextField(
+                TextField(
                     value = customCategory, onValueChange = { customCategory = it },
                     singleLine = true, placeholder = { Text("Category name") }
                 )
@@ -487,11 +489,13 @@ private fun PromptEditor(
 }
 
 @Composable
-private fun editorFieldColors() = OutlinedTextFieldDefaults.colors(
+private fun editorFieldColors() = TextFieldDefaults.colors(
     unfocusedContainerColor = LocalSheiriPalette.current.searchFill,
     focusedContainerColor = LocalSheiriPalette.current.searchFill,
-    unfocusedBorderColor = Color.Transparent,
-    focusedBorderColor = Color.Transparent
+    disabledContainerColor = LocalSheiriPalette.current.searchFill,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    disabledIndicatorColor = Color.Transparent
 )
 
 @Composable
