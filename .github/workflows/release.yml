@@ -85,6 +85,6 @@ jobs:
           name: ${{ steps.meta.outputs.name }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
-          prerelease: ${{ contains(steps.meta.outputs.tag, '-') }}
+          prerelease: false
           fail_on_unmatched_files: true
           files: app/build/outputs/apk/release/*.apk
