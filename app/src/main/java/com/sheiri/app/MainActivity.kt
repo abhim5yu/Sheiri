@@ -1,29 +1,57 @@
 package com.sheiri.app
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+
+private val Canvas = Color(0xFFF5F4EE)
+private val Ink = Color(0xFF171914)
+private val Lime = Color(0xFF9BD33B)
+private val Muted = Color(0xFF77786F)
+
+private data class Prompt(
+    val id: Long,
+    val title: String,
+    val text: String,
+    val category: String,
+    val images: List<Uri>
+)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,46 +60,183 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SheiriApp() {
     var page by remember { mutableStateOf("Home") }
-    var prompts by remember { mutableStateOf(listOf<Pair<String,String>>()) }
-    var title by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
+    var prompts by remember { mutableStateOf(emptyList<Prompt>()) }
+    var search by remember { mutableStateOf("") }
+    var showEditor by remember { mutableStateOf(false) }
     val context = LocalContext.current
-    MaterialTheme(colorScheme = lightColorScheme(primary = androidx.compose.ui.graphics.Color(0xFF9ACD32), background = androidx.compose.ui.graphics.Color(0xFFF7F7F3))) {
+
+    MaterialTheme(
+        colorScheme = lightColorScheme(
+            primary = Lime,
+            onPrimary = Ink,
+            background = Canvas,
+            surface = Color.White,
+            onSurface = Ink,
+            surfaceVariant = Color(0xFFECEBE3)
+        )
+    ) {
         Scaffold(
-            bottomBar = { NavigationBar {
-                listOf("Home", "Collections", "Settings").forEach { item ->
-                    NavigationBarItem(selected = page == item, onClick = { page = item }, icon = { Icon(if(item=="Home") Icons.Default.Home else if(item=="Collections") Icons.Default.Folder else Icons.Default.Settings, null) }, label = { Text(item) })
-                }
-            } }
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
-                Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
-                when(page) {
-                    "Home" -> {
-                        OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = { Text("Search prompts") }, leadingIcon = { Icon(Icons.Default.Search, null) }, singleLine = true)
-                        Spacer(Modifier.height(16.dp))
-                        Text("Your prompt library", style = MaterialTheme.typography.titleLarge)
-                        Spacer(Modifier.height(12.dp))
-                        LazyColumn(Modifier.weight(1f)) {
-                            items(prompts.filter { it.first.contains(query,true) || it.second.contains(query,true) }) { p ->
-                                Card(Modifier.fillMaxWidth().padding(vertical=5.dp), shape=RoundedCornerShape(18.dp)) {
-                                    Row(Modifier.padding(16.dp), verticalAlignment=Alignment.CenterVertically) {
-                                        Column(Modifier.weight(1f)) { Text(p.first, fontWeight=FontWeight.Bold); Text(p.second, maxLines=2, style=MaterialTheme.typography.bodySmall) }
-                                        IconButton(onClick={ val clip=android.content.ClipData.newPlainText(p.first,p.second); (context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager).setPrimaryClip(clip) }) { Icon(Icons.Default.ContentCopy,"Copy") }
-                                    }
-                                }
-                            }
-                        }
-                        OutlinedTextField(title,{title=it},Modifier.fillMaxWidth(),label={Text("Prompt title")},singleLine=true)
-                        OutlinedTextField(body,{body=it},Modifier.fillMaxWidth(),label={Text("Prompt text")},minLines=3)
-                        Button(onClick={ if(title.isNotBlank() && body.isNotBlank()){prompts=prompts+ (title to body);title="";body=""} },Modifier.fillMaxWidth()) { Text("Save prompt") }
+            containerColor = Canvas,
+            bottomBar = {
+                NavigationBar(
+                    containerColor = Color(0xFFF0EFE8),
+                    tonalElevation = 0.dp
+                ) {
+                    listOf("Home", "Collections", "Settings").forEach { item ->
+                        NavigationBarItem(
+                            selected = page == item,
+                            onClick = { page = item },
+                            icon = {
+                                Icon(
+                                    when (item) {
+                                        "Home" -> Icons.Default.Home
+                                        "Collections" -> Icons.Default.Folder
+                                        else -> Icons.Default.Settings
+                                    },
+                                    contentDescription = item
+                                )
+                            },
+                            label = { Text(item) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = Ink,
+                                selectedTextColor = Ink,
+                                indicatorColor = Color(0xFFDDF0B8),
+                                unselectedIconColor = Muted,
+                                unselectedTextColor = Muted
+                            )
+                        )
                     }
-                    "Collections" -> Text("Collections", style=MaterialTheme.typography.titleLarge)
-                    else -> SettingsScreen()
+                }
+            },
+            floatingActionButton = {
+                if (page == "Home") {
+                    ExtendedFloatingActionButton(
+                        onClick = { showEditor = true },
+                        containerColor = Lime,
+                        contentColor = Ink,
+                        shape = RoundedCornerShape(24.dp),
+                        elevation = FloatingActionButtonDefaults.elevation(3.dp)
+                    ) {
+                        Icon(Icons.Default.Add, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("New prompt", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        ) { padding ->
+            when (page) {
+                "Home" -> HomeScreen(
+                    prompts = prompts,
+                    search = search,
+                    onSearchChange = { search = it },
+                    onCopy = { prompt ->
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        val clip = ClipData.newPlainText(prompt.title, prompt.text)
+                        clipboard.setPrimaryClip(clip)
+                    },
+                    modifier = Modifier.padding(padding)
+                )
+                "Collections" -> SimplePage("Collections", Modifier.padding(padding))
+                else -> SettingsScreen(Modifier.padding(padding))
+            }
+        }
+
+        if (showEditor) {
+            PromptEditor(
+                onDismiss = { showEditor = false },
+                onSave = { title, text, category, images ->
+                    prompts = prompts + Prompt(
+                        System.currentTimeMillis(), title, text, category, images
+                    )
+                    showEditor = false
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeScreen(
+    prompts: List<Prompt>,
+    search: String,
+    onSearchChange: (String) -> Unit,
+    onCopy: (Prompt) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val filtered = prompts.filter {
+        it.title.contains(search, true) ||
+            it.text.contains(search, true) ||
+            it.category.contains(search, true)
+    }
+
+    Column(
+        modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 22.dp)
+    ) {
+        Text(
+            "sheiri",
+            style = MaterialTheme.typography.headlineLarge,
+            fontWeight = FontWeight.Black,
+            color = Ink
+        )
+        Spacer(Modifier.height(22.dp))
+        OutlinedTextField(
+            value = search,
+            onValueChange = onSearchChange,
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search prompts", color = Muted) },
+            leadingIcon = { Icon(Icons.Default.Search, null, tint = Muted) },
+            trailingIcon = {
+                if (search.isNotEmpty()) {
+                    IconButton(onClick = { onSearchChange("") }) {
+                        Icon(Icons.Default.Close, "Clear search")
+                    }
+                }
+            },
+            singleLine = true,
+            shape = CircleShape,
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedContainerColor = Color(0xFFECEBE3),
+                focusedContainerColor = Color(0xFFECEBE3),
+                unfocusedBorderColor = Color.Transparent,
+                focusedBorderColor = Color.Transparent
+            )
+        )
+        Spacer(Modifier.height(30.dp))
+        Text(
+            "Your prompt library",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Medium,
+            color = Ink
+        )
+        Spacer(Modifier.height(14.dp))
+
+        if (filtered.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Default.BookmarkBorder, null, tint = Muted, modifier = Modifier.size(38.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        if (search.isBlank()) "Your saved prompts will appear here" else "No prompts found",
+                        color = Muted
+                    )
+                    if (search.isBlank()) {
+                        Text("Create a prompt and attach reference images.", color = Muted,
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 100.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(filtered, key = { it.id }) { prompt ->
+                    PromptCard(prompt, onCopy)
                 }
             }
         }
@@ -79,56 +244,215 @@ fun SheiriApp() {
 }
 
 @Composable
-fun SettingsScreen() {
-    var status by remember { mutableStateOf("Check whether a new version is available.") }
-    var checking by remember { mutableStateOf(false) }
-    val context = LocalContext.current
-    Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text("Settings", style=MaterialTheme.typography.headlineMedium, fontWeight=FontWeight.Bold)
-        Card(shape=RoundedCornerShape(20.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                Text("App updates", style=MaterialTheme.typography.titleMedium, fontWeight=FontWeight.Bold)
-                Text("Installed version: 1.0.0")
-                Text(status, style=MaterialTheme.typography.bodyMedium)
-                Button(enabled=!checking, onClick={
-                    checking=true; status="Checking GitHub releases…"
-                    kotlinx.coroutines.MainScope().launch {
-                        val result=withContext(Dispatchers.IO) { checkLatestRelease() }
-                        checking=false
-                        status=result.message
-                        if(result.downloadUrl!=null) {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.downloadUrl)))
-                        }
+private fun PromptCard(prompt: Prompt, onCopy: (Prompt) -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(Modifier.padding(18.dp)) {
+            Text(prompt.title, style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold, color = Ink)
+            Spacer(Modifier.height(8.dp))
+            Text(
+                prompt.text,
+                style = MaterialTheme.typography.bodyLarge,
+                color = Ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (prompt.images.isNotEmpty()) {
+                Spacer(Modifier.height(14.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(prompt.images) { uri ->
+                        AsyncImage(
+                            model = uri,
+                            contentDescription = "Prompt reference image",
+                            modifier = Modifier.size(76.dp).clip(RoundedCornerShape(12.dp))
+                        )
                     }
-                }) { if(checking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth=2.dp) else Text("Check for updates") }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = Color(0xFFF3F3EE),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(prompt.category, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                        style = MaterialTheme.typography.labelLarge, color = Ink)
+                }
+                if (prompt.images.isNotEmpty()) {
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.Default.Image, null, tint = Muted, modifier = Modifier.size(16.dp))
+                    Text("${prompt.images.size}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                }
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = { onCopy(prompt) }) {
+                    Icon(Icons.Default.ContentCopy, "Copy prompt", tint = Muted)
+                }
             }
         }
-        Text("Sheiri · Prompt library", style=MaterialTheme.typography.bodySmall)
     }
 }
 
-private data class UpdateResult(val message:String, val downloadUrl:String?=null)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PromptEditor(
+    onDismiss: () -> Unit,
+    onSave: (String, String, String, List<Uri>) -> Unit
+) {
+    var title by remember { mutableStateOf("") }
+    var text by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("") }
+    var images by remember { mutableStateOf(emptyList<Uri>()) }
+    val picker = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(10)
+    ) { selected -> images = (images + selected).distinct() }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(26.dp),
+        title = { Text("New prompt", fontWeight = FontWeight.Bold) },
+        text = {
+            Column(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Prompt title") }, singleLine = true)
+                OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Prompt text") }, minLines = 5)
+                OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Category") }, singleLine = true)
+                Text("Reference images", fontWeight = FontWeight.SemiBold)
+                Text("Attach images to keep them with this prompt when sharing with an AI app.",
+                    style = MaterialTheme.typography.bodySmall, color = Muted)
+                if (images.isNotEmpty()) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(images) { uri ->
+                            Box {
+                                AsyncImage(
+                                    model = uri,
+                                    contentDescription = "Selected reference image",
+                                    modifier = Modifier.size(82.dp).clip(RoundedCornerShape(12.dp))
+                                )
+                                IconButton(
+                                    onClick = { images = images - uri },
+                                    modifier = Modifier.align(Alignment.TopEnd).size(26.dp)
+                                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+                                ) {
+                                    Icon(Icons.Default.Close, "Remove image",
+                                        tint = Color.White, modifier = Modifier.size(15.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+                OutlinedButton(
+                    onClick = {
+                        picker.launch(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Icon(Icons.Default.AddPhotoAlternate, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(if (images.isEmpty()) "Add images" else "Add more images")
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(title.trim(), text.trim(), category.trim().ifBlank { "Uncategorized" }, images) },
+                enabled = title.isNotBlank() && text.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+            ) { Text("Save prompt") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
+    )
+}
+
+@Composable
+private fun SimplePage(title: String, modifier: Modifier = Modifier) {
+    Column(modifier.fillMaxSize().padding(22.dp)) {
+        Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+        Spacer(Modifier.height(28.dp))
+        Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+fun SettingsScreen(modifier: Modifier = Modifier) {
+    var status by remember { mutableStateOf("Check whether a new version is available.") }
+    var checking by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
+        Spacer(Modifier.height(10.dp))
+        Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("App updates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("Installed version: 1.0.1")
+                Text(status, style = MaterialTheme.typography.bodyMedium, color = Muted)
+                Button(
+                    enabled = !checking,
+                    onClick = {
+                        checking = true
+                        status = "Checking GitHub releases…"
+                        kotlinx.coroutines.MainScope().launch {
+                            val result = withContext(Dispatchers.IO) { checkLatestRelease() }
+                            checking = false
+                            status = result.message
+                            if (result.downloadUrl != null) {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.downloadUrl)))
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                ) {
+                    if (checking) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Check for updates")
+                }
+            }
+        }
+        Text("Sheiri · Prompt library", style = MaterialTheme.typography.bodySmall, color = Muted)
+    }
+}
+
+private data class UpdateResult(val message: String, val downloadUrl: String? = null)
 
 private fun checkLatestRelease(): UpdateResult {
     return try {
-        val connection=URL("https://api.github.com/repos/abhim5yu/Sheiri/releases/latest").openConnection() as HttpURLConnection
-        connection.connectTimeout=10000; connection.readTimeout=10000
-        connection.setRequestProperty("Accept","application/vnd.github+json")
-        connection.setRequestProperty("User-Agent","Sheiri-Android")
-        if(connection.responseCode !in 200..299) return UpdateResult("No published release found yet.")
-        val json=JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        val latest=json.optString("tag_name").removePrefix("v")
-        val current="1.0.0"
-        val newer=latest.split(".").map { it.toIntOrNull() ?: 0 }.let { v ->
-            val c=current.split(".").map { it.toIntOrNull() ?: 0 }
-            (0 until maxOf(v.size,c.size)).firstNotNullOfOrNull { i -> (v.getOrElse(i){0}).compareTo(c.getOrElse(i){0}).takeIf { it!=0 } } ?: 0
+        val connection = URL("https://api.github.com/repos/abhim5yu/Sheiri/releases/latest")
+            .openConnection() as HttpURLConnection
+        connection.connectTimeout = 10000
+        connection.readTimeout = 10000
+        connection.setRequestProperty("Accept", "application/vnd.github+json")
+        connection.setRequestProperty("User-Agent", "Sheiri-Android")
+        if (connection.responseCode !in 200..299) return UpdateResult("No published release found yet.")
+        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
+        val latest = json.optString("tag_name").removePrefix("v")
+        val current = "1.0.1"
+        val newer = latest.split(".").map { it.toIntOrNull() ?: 0 }.let { v ->
+            val c = current.split(".").map { it.toIntOrNull() ?: 0 }
+            (0 until maxOf(v.size, c.size)).firstNotNullOfOrNull { i ->
+                (v.getOrElse(i) { 0 }).compareTo(c.getOrElse(i) { 0 }).takeIf { it != 0 }
+            } ?: 0
         } > 0
-        val apk=json.optJSONArray("assets")
-        val link=(0 until (apk?.length() ?: 0)).map { apk!!.getJSONObject(it) }.firstOrNull { it.optString("name").endsWith(".apk",true) }?.optString("browser_download_url")
+        val assets = json.optJSONArray("assets")
+        val link = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
+            .firstOrNull { it.optString("name").endsWith(".apk", true) }
+            ?.optString("browser_download_url")
         when {
             !newer -> UpdateResult("You're using the latest version.")
             link.isNullOrBlank() -> UpdateResult("Version $latest is available, but no APK is attached to the release.")
-            else -> UpdateResult("Version $latest is available. Opening download…",link)
+            else -> UpdateResult("Version $latest is available. Opening download…", link)
         }
-    } catch (_:Exception) { UpdateResult("Update check failed. Check your internet connection and try again.") }
+    } catch (_: Exception) {
+        UpdateResult("Update check failed. Check your internet connection and try again.")
+    }
 }
