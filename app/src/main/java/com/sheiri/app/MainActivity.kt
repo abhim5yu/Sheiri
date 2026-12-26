@@ -475,7 +475,8 @@ private fun PromptCard(
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "expandChevron")
     Card(
         modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
-            .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))\n            .clickable(interactionSource = interaction, indication = null) { expanded = !expanded },
+            .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
+            .clickable(interactionSource = interaction, indication = null) { expanded = !expanded },
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -765,7 +766,7 @@ private fun CollectionsScreen(prompts: List<Prompt>, onCopy: (Prompt) -> Unit, o
 }
 
 @Composable
-fun SettingsScreen(prompts: List<Prompt>, modifier: Modifier = Modifier) {
+private fun SettingsScreen(prompts: List<Prompt>, modifier: Modifier = Modifier) {
     var status by remember { mutableStateOf("Check whether a new version is available.") }
     var checking by remember { mutableStateOf(false) }
     val context = LocalContext.current
