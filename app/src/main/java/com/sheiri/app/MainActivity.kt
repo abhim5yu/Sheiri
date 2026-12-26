@@ -57,7 +57,7 @@ private val LightPalette = SheiriPalette(
 private val DarkPalette = SheiriPalette(
     Color(0xFF121311), Color(0xFFF1F3EE), Color(0xFF95D62D), Color(0xFF9DA297),
     Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF2C3B18),
-    Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF1D1F1B),
+    Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF292C25),
     Color(0xFF292C25), Color(0xFF2C3B18), Color(0xFF383C33)
 )
 private val LocalSheiriPalette = compositionLocalOf { LightPalette }
