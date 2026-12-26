@@ -297,7 +297,7 @@ private fun HomeScreen(
         (selectedCategory == "All" || it.category == selectedCategory) &&
             (it.title.contains(search, true) || it.text.contains(search, true) || it.category.contains(search, true))
     }
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).statusBarsPadding().padding(top = 12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Ink)
             IconButton(
@@ -474,7 +474,7 @@ private fun PromptCard(
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "expandChevron")
     Card(
         modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
-            .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)),
+            .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))\n            .clickable(interactionSource = interaction, indication = null) { expanded = !expanded },
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -700,7 +700,7 @@ private fun editorFieldColors() = TextFieldDefaults.colors(
 private fun CollectionsScreen(prompts: List<Prompt>, onCopy: (Prompt) -> Unit, onFilter: (String) -> Unit) {
     var expandedCategories by remember { mutableStateOf(setOf<String>()) }
     val groups = remember(prompts) { prompts.groupBy { it.category }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 22.dp).padding(top = 12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 12.dp)) {
         Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Ink)
         Spacer(Modifier.height(26.dp))
         Text("Collections", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Ink)
@@ -772,7 +772,7 @@ fun SettingsScreen(prompts: List<Prompt>, modifier: Modifier = Modifier) {
     val categories = prompts.map { it.category }.distinct().size
     val imageCount = prompts.sumOf { it.images.size }
     Column(
-        modifier.fillMaxSize().statusBarsPadding().verticalScroll(rememberScrollState()).padding(22.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Ink)
