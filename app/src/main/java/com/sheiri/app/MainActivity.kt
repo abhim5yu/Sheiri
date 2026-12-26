@@ -572,7 +572,8 @@ private fun PromptEditor(
             text = {
                 TextField(
                     value = customCategory, onValueChange = { customCategory = it },
-                    singleLine = true, placeholder = { Text("Category name") }
+                    singleLine = true, placeholder = { Text("Category name") },
+                    shape = RoundedCornerShape(14.dp), colors = editorFieldColors()
                 )
             },
             confirmButton = {
@@ -589,9 +590,15 @@ private fun PromptEditor(
 
 @Composable
 private fun editorFieldColors() = TextFieldDefaults.colors(
-    unfocusedContainerColor = LocalSheiriPalette.current.searchFill,
-    focusedContainerColor = LocalSheiriPalette.current.searchFill,
-    disabledContainerColor = LocalSheiriPalette.current.searchFill,
+    focusedTextColor = Ink,
+    unfocusedTextColor = Ink,
+    disabledTextColor = Muted,
+    cursorColor = Lime,
+    focusedPlaceholderColor = Muted,
+    unfocusedPlaceholderColor = Muted,
+    focusedContainerColor = LocalSheiriPalette.current.fieldFill,
+    unfocusedContainerColor = LocalSheiriPalette.current.fieldFill,
+    disabledContainerColor = LocalSheiriPalette.current.fieldFill,
     focusedIndicatorColor = Color.Transparent,
     unfocusedIndicatorColor = Color.Transparent,
     disabledIndicatorColor = Color.Transparent
