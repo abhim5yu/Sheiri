@@ -12,6 +12,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.drawBehind
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -421,6 +423,7 @@ private fun PromptCard(prompt: Prompt, onCopy: (Prompt) -> Unit) {
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun PromptEditor(
     initialCategory: String = "Writing",
@@ -433,24 +436,32 @@ private fun PromptEditor(
     var customCategory by remember { mutableStateOf("") }
     var showCustomCategory by remember { mutableStateOf(false) }
     var images by remember { mutableStateOf(emptyList<Uri>()) }
-    val categories = listOf("Writing", "Coding", "Marketing", "Image generation", "Writing assistant")
+    val baseCategories = listOf("Writing", "Coding", "Marketing", "Image generation", "Design", "Productivity")
+    val categories = if (initialCategory !in baseCategories && initialCategory != "Writing") {
+        baseCategories + initialCategory
+    } else baseCategories
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(10)
     ) { selected -> images = (images + selected).distinct() }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val palette = LocalSheiriPalette.current
+    val dark = androidx.compose.foundation.isSystemInDarkTheme()
+    val selectedFill = if (dark) Color(0xFFE2E5D8) else palette.chipSelected
+    val selectedText = if (dark) Color(0xFF1B1C17) else Ink
+    val canSave = title.isNotBlank() && text.isNotBlank()
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = LocalSheiriPalette.current.sheet,
+        containerColor = palette.sheet,
         contentColor = Ink,
-        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         dragHandle = {
             Box(
-                Modifier.padding(top = 10.dp, bottom = 8.dp)
-                    .size(width = 48.dp, height = 5.dp)
+                Modifier.padding(top = 10.dp, bottom = 4.dp)
+                    .size(width = 36.dp, height = 4.dp)
                     .clip(CircleShape)
-                    .background(LocalSheiriPalette.current.divider)
+                    .background(palette.divider)
             )
         }
     ) {
@@ -460,63 +471,90 @@ private fun PromptEditor(
                 .verticalScroll(rememberScrollState())
                 .imePadding()
                 .navigationBarsPadding()
-                .padding(horizontal = 22.dp)
-                .padding(top = 22.dp, bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 24.dp)
+                .padding(top = 8.dp, bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            Text("New prompt", style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold, color = Ink)
-            TextField(
-                value = title, onValueChange = { title = it },
-                modifier = Modifier.fillMaxWidth(),
-                placeholder = { Text("Prompt title") }, singleLine = true,
-                shape = RoundedCornerShape(14.dp), colors = editorFieldColors()
+            Text(
+                "New prompt",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = Ink
             )
-            TextField(
-                value = text, onValueChange = { text = it },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
-                placeholder = { Text("Prompt text") }, minLines = 5,
-                shape = RoundedCornerShape(14.dp), colors = editorFieldColors()
-            )
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                    placeholder = { Text("Prompt title") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = editorFieldColors()
+                )
+                TextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 132.dp),
+                    placeholder = { Text("Prompt text") },
+                    minLines = 5,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = editorFieldColors()
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Category", fontWeight = FontWeight.SemiBold, color = Ink)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                    items(categories) { item ->
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    categories.forEach { item ->
                         FilterChip(
-                            selected = category == item, onClick = { category = item },
-                            label = { Text(item, fontWeight = FontWeight.SemiBold) },
+                            selected = category == item,
+                            onClick = { category = item },
+                            label = { Text(item, fontWeight = FontWeight.Medium) },
+                            leadingIcon = if (category == item) {
+                                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                            } else null,
                             shape = CircleShape,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = LocalSheiriPalette.current.chipSelected,
-                                selectedLabelColor = Ink,
-                                containerColor = LocalSheiriPalette.current.chip, labelColor = Ink
-                            ), border = null
+                                selectedContainerColor = selectedFill,
+                                selectedLabelColor = selectedText,
+                                selectedLeadingIconColor = selectedText,
+                                containerColor = palette.chip,
+                                labelColor = Ink
+                            ),
+                            border = null
                         )
                     }
-                    item {
-                        SuggestionChip(
-                            onClick = { showCustomCategory = true },
-                            label = { Text("＋  New", fontWeight = FontWeight.SemiBold) },
-                            shape = CircleShape,
-                            colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = LocalSheiriPalette.current.chip, labelColor = Ink
-                            ), border = null
-                        )
-                    }
+                    SuggestionChip(
+                        onClick = { showCustomCategory = true },
+                        label = { Text("+  New", fontWeight = FontWeight.Medium) },
+                        shape = CircleShape,
+                        colors = SuggestionChipDefaults.suggestionChipColors(
+                            containerColor = palette.chip, labelColor = Ink
+                        ),
+                        border = null
+                    )
                 }
             }
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Reference images", fontWeight = FontWeight.SemiBold, color = Ink)
                 Text(
                     "Attach images to keep them with this prompt when sharing with an AI app.",
-                    style = MaterialTheme.typography.bodyMedium, color = Muted
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Muted
                 )
                 if (images.isNotEmpty()) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         items(images) { uri ->
                             Box {
                                 AsyncImage(
-                                    model = uri, contentDescription = "Selected reference image",
+                                    model = uri,
+                                    contentDescription = "Selected reference image",
                                     modifier = Modifier.size(82.dp).clip(RoundedCornerShape(12.dp))
                                 )
                                 IconButton(
@@ -524,42 +562,61 @@ private fun PromptEditor(
                                     modifier = Modifier.align(Alignment.TopEnd).size(27.dp)
                                         .background(Color.Black.copy(alpha = 0.68f), CircleShape)
                                 ) {
-                                    Icon(Icons.Default.Close, "Remove image",
-                                        tint = Color.White, modifier = Modifier.size(15.dp))
+                                    Icon(Icons.Default.Close, "Remove image", tint = Color.White,
+                                        modifier = Modifier.size(15.dp))
                                 }
                             }
                         }
                     }
                 }
-                OutlinedButton(
-                    onClick = {
-                        picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    },
-                    modifier = Modifier.fillMaxWidth().height(54.dp),
-                    shape = CircleShape, colors = ButtonDefaults.outlinedButtonColors(contentColor = Ink)
+                Box(
+                    modifier = Modifier.fillMaxWidth().height(54.dp)
+                        .clip(CircleShape)
+                        .drawBehind {
+                            drawRoundRect(
+                                color = if (dark) Color(0xFF5A5D52) else palette.divider,
+                                cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
+                                style = androidx.compose.ui.graphics.drawscope.Stroke(
+                                    width = 1.dp.toPx(),
+                                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(
+                                        floatArrayOf(7.dp.toPx(), 5.dp.toPx())
+                                    )
+                                )
+                            )
+                        }
+                        .clickable {
+                            picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.AddPhotoAlternate, null)
-                    Spacer(Modifier.width(9.dp))
-                    Text(if (images.isEmpty()) "Add images" else "Add more images",
-                        fontWeight = FontWeight.SemiBold)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.AddPhotoAlternate, null, tint = Ink)
+                        Text(if (images.isEmpty()) "Add images" else "Add more images",
+                            color = Ink, fontWeight = FontWeight.SemiBold)
+                    }
                 }
             }
+
             Row(
-                Modifier.fillMaxWidth().padding(top = 8.dp),
+                Modifier.fillMaxWidth().padding(top = 0.dp),
                 horizontalArrangement = Arrangement.End,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextButton(onClick = onDismiss) { Text("Cancel", color = Muted) }
+                TextButton(onClick = onDismiss) {
+                    Text("Cancel", color = Ink, fontWeight = FontWeight.Medium)
+                }
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = { onSave(title.trim(), text.trim(), category, images) },
-                    enabled = title.isNotBlank() && text.isNotBlank(),
+                    enabled = canSave,
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Lime, contentColor = Ink,
-                        disabledContainerColor = Color(0xFFD8D8CF), disabledContentColor = Muted
+                        containerColor = selectedFill,
+                        contentColor = selectedText,
+                        disabledContainerColor = if (dark) Color(0xFF2D2F27) else Color(0xFFD8D8CF),
+                        disabledContentColor = if (dark) Color(0xFF6E7166) else Muted
                     ),
-                    contentPadding = PaddingValues(horizontal = 25.dp, vertical = 14.dp)
+                    contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
                 ) { Text("Save prompt", fontWeight = FontWeight.SemiBold) }
             }
         }
@@ -571,9 +628,12 @@ private fun PromptEditor(
             title = { Text("New category") },
             text = {
                 TextField(
-                    value = customCategory, onValueChange = { customCategory = it },
-                    singleLine = true, placeholder = { Text("Category name") },
-                    shape = RoundedCornerShape(14.dp), colors = editorFieldColors()
+                    value = customCategory,
+                    onValueChange = { customCategory = it },
+                    singleLine = true,
+                    placeholder = { Text("Category name") },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = editorFieldColors()
                 )
             },
             confirmButton = {
@@ -596,9 +656,9 @@ private fun editorFieldColors() = TextFieldDefaults.colors(
     cursorColor = Lime,
     focusedPlaceholderColor = Muted,
     unfocusedPlaceholderColor = Muted,
-    focusedContainerColor = LocalSheiriPalette.current.fieldFill,
-    unfocusedContainerColor = LocalSheiriPalette.current.fieldFill,
-    disabledContainerColor = LocalSheiriPalette.current.fieldFill,
+    focusedContainerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF262821) else LocalSheiriPalette.current.fieldFill,
+    unfocusedContainerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF262821) else LocalSheiriPalette.current.fieldFill,
+    disabledContainerColor = if (androidx.compose.foundation.isSystemInDarkTheme()) Color(0xFF262821) else LocalSheiriPalette.current.fieldFill,
     focusedIndicatorColor = Color.Transparent,
     unfocusedIndicatorColor = Color.Transparent,
     disabledIndicatorColor = Color.Transparent
