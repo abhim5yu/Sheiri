@@ -41,10 +41,29 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private val Canvas = Color(0xFFF5F4EE)
-private val Ink = Color(0xFF171914)
-private val Lime = Color(0xFF9BD33B)
-private val Muted = Color(0xFF77786F)
+private data class SheiriPalette(
+    val canvas: Color, val ink: Color, val lime: Color, val muted: Color,
+    val searchFill: Color, val navFill: Color, val activePill: Color,
+    val card: Color, val sheet: Color, val fieldFill: Color,
+    val chip: Color, val chipSelected: Color, val divider: Color
+)
+private val LightPalette = SheiriPalette(
+    Color(0xFFF5F4EE), Color(0xFF171914), Color(0xFF9BD33B), Color(0xFF77786F),
+    Color(0xFFECEBE3), Color(0xFFF0EFE8), Color(0xFFDDF0B8),
+    Color.White, Color(0xFFFAF9F4), Color(0xFFECEBE3),
+    Color(0xFFECEBE3), Color(0xFFDDF0B8), Color(0xFFD9D8CE)
+)
+private val DarkPalette = SheiriPalette(
+    Color(0xFF121311), Color(0xFFF1F3EE), Color(0xFF95D62D), Color(0xFF9DA297),
+    Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF2C3B18),
+    Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF1D1F1B),
+    Color(0xFF292C25), Color(0xFF2C3B18), Color(0xFF383C33)
+)
+private val LocalSheiriPalette = compositionLocalOf { LightPalette }
+private val Canvas: Color @Composable get() = LocalSheiriPalette.current.canvas
+private val Ink: Color @Composable get() = LocalSheiriPalette.current.ink
+private val Lime: Color @Composable get() = LocalSheiriPalette.current.lime
+private val Muted: Color @Composable get() = LocalSheiriPalette.current.muted
 
 private data class Prompt(
     val id: Long,
@@ -70,21 +89,23 @@ fun SheiriApp() {
     var showEditor by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
+    val darkMode = androidx.compose.foundation.isSystemInDarkTheme()
+    val palette = if (darkMode) DarkPalette else LightPalette
+    CompositionLocalProvider(LocalSheiriPalette provides palette) {
     MaterialTheme(
-        colorScheme = lightColorScheme(
-            primary = Lime,
-            onPrimary = Ink,
-            background = Canvas,
-            surface = Color.White,
-            onSurface = Ink,
-            surfaceVariant = Color(0xFFECEBE3)
+        colorScheme = if (darkMode) darkColorScheme(
+            primary = Lime, onPrimary = Ink, background = Canvas,
+            surface = palette.card, onSurface = Ink, surfaceVariant = palette.fieldFill
+        ) else lightColorScheme(
+            primary = Lime, onPrimary = Ink, background = Canvas,
+            surface = palette.card, onSurface = Ink, surfaceVariant = palette.fieldFill
         )
     ) {
         Scaffold(
             containerColor = Canvas,
             bottomBar = {
                 NavigationBar(
-                    containerColor = Color(0xFFF0EFE8),
+                    containerColor = LocalSheiriPalette.current.navFill,
                     tonalElevation = 0.dp
                 ) {
                     listOf("Home", "Collections", "Settings").forEach { item ->
@@ -105,7 +126,7 @@ fun SheiriApp() {
                             colors = NavigationBarItemDefaults.colors(
                                 selectedIconColor = Ink,
                                 selectedTextColor = Ink,
-                                indicatorColor = Color(0xFFDDF0B8),
+                                indicatorColor = LocalSheiriPalette.current.activePill,
                                 unselectedIconColor = Muted,
                                 unselectedTextColor = Muted
                             )
@@ -158,6 +179,7 @@ fun SheiriApp() {
             )
         }
     }
+    }
 }
 
 @Composable
@@ -200,8 +222,8 @@ private fun HomeScreen(
             singleLine = true,
             shape = CircleShape,
             colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = Color(0xFFECEBE3),
-                focusedContainerColor = Color(0xFFECEBE3),
+                unfocusedContainerColor = LocalSheiriPalette.current.searchFill,
+                focusedContainerColor = LocalSheiriPalette.current.searchFill,
                 unfocusedBorderColor = Color.Transparent,
                 focusedBorderColor = Color.Transparent
             )
@@ -249,7 +271,7 @@ private fun PromptCard(prompt: Prompt, onCopy: (Prompt) -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(Modifier.padding(18.dp)) {
@@ -278,7 +300,7 @@ private fun PromptCard(prompt: Prompt, onCopy: (Prompt) -> Unit) {
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    color = Color(0xFFF3F3EE),
+                    color = LocalSheiriPalette.current.chip,
                     shape = RoundedCornerShape(8.dp)
                 ) {
                     Text(prompt.category, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -319,7 +341,7 @@ private fun PromptEditor(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color(0xFFFAF9F4),
+        containerColor = LocalSheiriPalette.current.sheet,
         contentColor = Ink,
         shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
         dragHandle = {
@@ -327,7 +349,7 @@ private fun PromptEditor(
                 Modifier.padding(top = 10.dp, bottom = 8.dp)
                     .size(width = 48.dp, height = 5.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFD9D8CE))
+                    .background(LocalSheiriPalette.current.divider)
             )
         }
     ) {
@@ -364,9 +386,9 @@ private fun PromptEditor(
                             label = { Text(item, fontWeight = FontWeight.SemiBold) },
                             shape = CircleShape,
                             colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = Color(0xFFDDF0B8),
+                                selectedContainerColor = LocalSheiriPalette.current.chipSelected,
                                 selectedLabelColor = Ink,
-                                containerColor = Color(0xFFECEBE3), labelColor = Ink
+                                containerColor = LocalSheiriPalette.current.chip, labelColor = Ink
                             ), border = null
                         )
                     }
@@ -376,7 +398,7 @@ private fun PromptEditor(
                             label = { Text("＋  New", fontWeight = FontWeight.SemiBold) },
                             shape = CircleShape,
                             colors = SuggestionChipDefaults.suggestionChipColors(
-                                containerColor = Color(0xFFECEBE3), labelColor = Ink
+                                containerColor = LocalSheiriPalette.current.chip, labelColor = Ink
                             ), border = null
                         )
                     }
@@ -466,8 +488,8 @@ private fun PromptEditor(
 
 @Composable
 private fun editorFieldColors() = OutlinedTextFieldDefaults.colors(
-    unfocusedContainerColor = Color(0xFFECEBE3),
-    focusedContainerColor = Color(0xFFECEBE3),
+    unfocusedContainerColor = LocalSheiriPalette.current.searchFill,
+    focusedContainerColor = LocalSheiriPalette.current.searchFill,
     unfocusedBorderColor = Color.Transparent,
     focusedBorderColor = Color.Transparent
 )
@@ -491,7 +513,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
         Spacer(Modifier.height(10.dp))
         Text("Settings", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("App updates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text("Installed version: 1.0.1")
