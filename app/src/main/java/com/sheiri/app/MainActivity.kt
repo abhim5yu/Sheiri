@@ -512,6 +512,7 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var status by remember { mutableStateOf("Check whether a new version is available.") }
     var checking by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black)
@@ -520,19 +521,23 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card)) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("App updates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("Installed version: 1.0.1")
+                Text("Installed version: ${BuildConfig.VERSION_NAME}")
                 Text(status, style = MaterialTheme.typography.bodyMedium, color = Muted)
                 Button(
                     enabled = !checking,
                     onClick = {
                         checking = true
                         status = "Checking GitHub releases…"
-                        kotlinx.coroutines.MainScope().launch {
+                        scope.launch {
                             val result = withContext(Dispatchers.IO) { checkLatestRelease() }
                             checking = false
                             status = result.message
                             if (result.downloadUrl != null) {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.downloadUrl)))
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.downloadUrl)))
+                                }.onFailure {
+                                    status = "Update found, but the download link could not be opened."
+                                }
                             }
                         }
                     },
@@ -550,33 +555,41 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
 private data class UpdateResult(val message: String, val downloadUrl: String? = null)
 
 private fun checkLatestRelease(): UpdateResult {
+    var connection: HttpURLConnection? = null
     return try {
-        val connection = URL("https://api.github.com/repos/abhim5yu/Sheiri/releases/latest")
-            .openConnection() as HttpURLConnection
-        connection.connectTimeout = 10000
-        connection.readTimeout = 10000
-        connection.setRequestProperty("Accept", "application/vnd.github+json")
-        connection.setRequestProperty("User-Agent", "Sheiri-Android")
-        if (connection.responseCode !in 200..299) return UpdateResult("No published release found yet.")
-        val json = JSONObject(connection.inputStream.bufferedReader().use { it.readText() })
-        val latest = json.optString("tag_name").removePrefix("v")
-        val current = "1.0.1"
-        val newer = latest.split(".").map { it.toIntOrNull() ?: 0 }.let { v ->
-            val c = current.split(".").map { it.toIntOrNull() ?: 0 }
-            (0 until maxOf(v.size, c.size)).firstNotNullOfOrNull { i ->
-                (v.getOrElse(i) { 0 }).compareTo(c.getOrElse(i) { 0 }).takeIf { it != 0 }
-            } ?: 0
-        } > 0
-        val assets = json.optJSONArray("assets")
-        val link = (0 until (assets?.length() ?: 0)).map { assets!!.getJSONObject(it) }
-            .firstOrNull { it.optString("name").endsWith(".apk", true) }
-            ?.optString("browser_download_url")
-        when {
-            !newer -> UpdateResult("You're using the latest version.")
-            link.isNullOrBlank() -> UpdateResult("Version $latest is available, but no APK is attached to the release.")
-            else -> UpdateResult("Version $latest is available. Opening download…", link)
+        connection = (URL("https://api.github.com/repos/abhim5yu/Sheiri/releases?per_page=30").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15000
+            readTimeout = 15000
+            requestMethod = "GET"
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("User-Agent", "Sheiri-Android")
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
         }
+        val code = connection.responseCode
+        if (code !in 200..299) return UpdateResult("GitHub could not be reached (HTTP $code). Try again later.")
+        val releases = org.json.JSONArray(connection.inputStream.bufferedReader().use { it.readText() })
+        val latestWithApk = (0 until releases.length()).map { releases.getJSONObject(it) }
+            .filter { !it.optBoolean("draft", true) }
+            .firstNotNullOfOrNull { release ->
+                val assets = release.optJSONArray("assets") ?: return@firstNotNullOfOrNull null
+                val apk = (0 until assets.length()).map { assets.getJSONObject(it) }.firstOrNull {
+                    it.optString("name").endsWith(".apk", ignoreCase = true) && it.optString("browser_download_url").startsWith("https://")
+                } ?: return@firstNotNullOfOrNull null
+                release to apk.optString("browser_download_url")
+            } ?: return UpdateResult("No published release with an APK was found.")
+        val latestVersion = latestWithApk.first.optString("tag_name").removePrefix("v").substringBefore("-")
+        val currentVersion = BuildConfig.VERSION_NAME
+        fun parts(version: String) = version.split(".").map { it.toIntOrNull() ?: 0 }
+        val latestParts = parts(latestVersion)
+        val currentParts = parts(currentVersion)
+        val comparison = (0 until maxOf(latestParts.size, currentParts.size)).firstNotNullOfOrNull { i ->
+            latestParts.getOrElse(i) { 0 }.compareTo(currentParts.getOrElse(i) { 0 }).takeIf { it != 0 }
+        } ?: 0
+        if (comparison <= 0) UpdateResult("You're using the latest version ($currentVersion).")
+        else UpdateResult("Version $latestVersion is available. Opening APK download…", latestWithApk.second)
     } catch (_: Exception) {
         UpdateResult("Update check failed. Check your internet connection and try again.")
+    } finally {
+        connection?.disconnect()
     }
 }
