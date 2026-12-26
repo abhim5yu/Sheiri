@@ -306,43 +306,100 @@ private fun PromptEditor(
 ) {
     var title by remember { mutableStateOf("") }
     var text by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf("Writing") }
+    var customCategory by remember { mutableStateOf("") }
+    var showCustomCategory by remember { mutableStateOf(false) }
     var images by remember { mutableStateOf(emptyList<Uri>()) }
+    val categories = listOf("Writing", "Coding", "Marketing")
     val picker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickMultipleVisualMedia(10)
     ) { selected -> images = (images + selected).distinct() }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = RoundedCornerShape(26.dp),
-        title = { Text("New prompt", fontWeight = FontWeight.Bold) },
-        text = {
-            Column(
-                Modifier.fillMaxWidth().heightIn(max = 520.dp).verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                OutlinedTextField(title, { title = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Prompt title") }, singleLine = true)
-                OutlinedTextField(text, { text = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Prompt text") }, minLines = 5)
-                OutlinedTextField(category, { category = it }, modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Category") }, singleLine = true)
-                Text("Reference images", fontWeight = FontWeight.SemiBold)
-                Text("Attach images to keep them with this prompt when sharing with an AI app.",
-                    style = MaterialTheme.typography.bodySmall, color = Muted)
+        sheetState = sheetState,
+        containerColor = Color(0xFFFAF9F4),
+        contentColor = Ink,
+        shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
+        dragHandle = {
+            Box(
+                Modifier.padding(top = 10.dp, bottom = 8.dp)
+                    .size(width = 48.dp, height = 5.dp)
+                    .clip(CircleShape)
+                    .background(Color(0xFFD9D8CE))
+            )
+        }
+    ) {
+        Column(
+            Modifier.fillMaxWidth()
+                .fillMaxHeight(0.94f)
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp)
+                .padding(top = 22.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text("New prompt", style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold, color = Ink)
+            OutlinedTextField(
+                value = title, onValueChange = { title = it },
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Prompt title") }, singleLine = true,
+                shape = RoundedCornerShape(14.dp), colors = editorFieldColors()
+            )
+            OutlinedTextField(
+                value = text, onValueChange = { text = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
+                placeholder = { Text("Prompt text") }, minLines = 5,
+                shape = RoundedCornerShape(14.dp), colors = editorFieldColors()
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Category", fontWeight = FontWeight.SemiBold, color = Ink)
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    items(categories) { item ->
+                        FilterChip(
+                            selected = category == item, onClick = { category = item },
+                            label = { Text(item, fontWeight = FontWeight.SemiBold) },
+                            shape = CircleShape,
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = Color(0xFFDDF0B8),
+                                selectedLabelColor = Ink,
+                                containerColor = Color(0xFFECEBE3), labelColor = Ink
+                            ), border = null
+                        )
+                    }
+                    item {
+                        SuggestionChip(
+                            onClick = { showCustomCategory = true },
+                            label = { Text("＋  New", fontWeight = FontWeight.SemiBold) },
+                            shape = CircleShape,
+                            colors = SuggestionChipDefaults.suggestionChipColors(
+                                containerColor = Color(0xFFECEBE3), labelColor = Ink
+                            ), border = null
+                        )
+                    }
+                }
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Reference images", fontWeight = FontWeight.SemiBold, color = Ink)
+                Text(
+                    "Attach images to keep them with this prompt when sharing with an AI app.",
+                    style = MaterialTheme.typography.bodyMedium, color = Muted
+                )
                 if (images.isNotEmpty()) {
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         items(images) { uri ->
                             Box {
                                 AsyncImage(
-                                    model = uri,
-                                    contentDescription = "Selected reference image",
+                                    model = uri, contentDescription = "Selected reference image",
                                     modifier = Modifier.size(82.dp).clip(RoundedCornerShape(12.dp))
                                 )
                                 IconButton(
                                     onClick = { images = images - uri },
-                                    modifier = Modifier.align(Alignment.TopEnd).size(26.dp)
-                                        .background(Color.Black.copy(alpha = 0.65f), CircleShape)
+                                    modifier = Modifier.align(Alignment.TopEnd).size(27.dp)
+                                        .background(Color.Black.copy(alpha = 0.68f), CircleShape)
                                 ) {
                                     Icon(Icons.Default.Close, "Remove image",
                                         tint = Color.White, modifier = Modifier.size(15.dp))
@@ -355,25 +412,65 @@ private fun PromptEditor(
                     onClick = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
+                    modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = CircleShape, colors = ButtonDefaults.outlinedButtonColors(contentColor = Ink)
                 ) {
                     Icon(Icons.Default.AddPhotoAlternate, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text(if (images.isEmpty()) "Add images" else "Add more images")
+                    Spacer(Modifier.width(9.dp))
+                    Text(if (images.isEmpty()) "Add images" else "Add more images",
+                        fontWeight = FontWeight.SemiBold)
                 }
             }
-        },
-        confirmButton = {
-            Button(
-                onClick = { onSave(title.trim(), text.trim(), category.trim().ifBlank { "Uncategorized" }, images) },
-                enabled = title.isNotBlank() && text.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
-            ) { Text("Save prompt") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
-    )
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onDismiss) { Text("Cancel", color = Muted) }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { onSave(title.trim(), text.trim(), category, images) },
+                    enabled = title.isNotBlank() && text.isNotBlank(),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Lime, contentColor = Ink,
+                        disabledContainerColor = Color(0xFFD8D8CF), disabledContentColor = Muted
+                    ),
+                    contentPadding = PaddingValues(horizontal = 25.dp, vertical = 14.dp)
+                ) { Text("Save prompt", fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
+
+    if (showCustomCategory) {
+        AlertDialog(
+            onDismissRequest = { showCustomCategory = false },
+            title = { Text("New category") },
+            text = {
+                OutlinedTextField(
+                    value = customCategory, onValueChange = { customCategory = it },
+                    singleLine = true, placeholder = { Text("Category name") }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (customCategory.isNotBlank()) category = customCategory.trim()
+                    customCategory = ""
+                    showCustomCategory = false
+                }) { Text("Add") }
+            },
+            dismissButton = { TextButton(onClick = { showCustomCategory = false }) { Text("Cancel") } }
+        )
+    }
 }
+
+@Composable
+private fun editorFieldColors() = OutlinedTextFieldDefaults.colors(
+    unfocusedContainerColor = Color(0xFFECEBE3),
+    focusedContainerColor = Color(0xFFECEBE3),
+    unfocusedBorderColor = Color.Transparent,
+    focusedBorderColor = Color.Transparent
+)
 
 @Composable
 private fun SimplePage(title: String, modifier: Modifier = Modifier) {
