@@ -73,27 +73,27 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 private data class SheiriPalette(
-    val canvas: Color, val ink: Color, val lime: Color, val muted: Color,
+    val canvas: Color, val ink: Color, val accent: Color, val onAccent: Color, val muted: Color,
     val searchFill: Color, val navFill: Color, val activePill: Color,
     val card: Color, val sheet: Color, val fieldFill: Color,
     val chip: Color, val chipSelected: Color, val divider: Color
 )
 private val LightPalette = SheiriPalette(
-    Color(0xFFF5F4EE), Color(0xFF171914), Color(0xFF9BD33B), Color(0xFF77786F),
-    Color(0xFFECEBE3), Color(0xFFF0EFE8), Color(0xFFDDF0B8),
+    Color(0xFFF5F4EE), Color(0xFF171914), Color(0xFFC49A6C), Color(0xFF171914), Color(0xFF6F7068),
+    Color(0xFFECEBE3), Color(0xFFF0EFE8), Color(0xFFF0E4D7),
     Color.White, Color(0xFFFAF9F4), Color(0xFFECEBE3),
-    Color(0xFFECEBE3), Color(0xFFDDF0B8), Color(0xFFD9D8CE)
+    Color(0xFFECEBE3), Color(0xFFF0E4D7), Color(0xFFD9D8CE)
 )
 private val DarkPalette = SheiriPalette(
-    Color(0xFF121311), Color(0xFFF1F3EE), Color(0xFF95D62D), Color(0xFF9DA297),
-    Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF2C3B18),
+    Color(0xFF121311), Color(0xFFF1F3EE), Color(0xFFD7B58F), Color(0xFF171914), Color(0xFFADB2A8),
+    Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF3A3027),
     Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF292C25),
-    Color(0xFF292C25), Color(0xFF2C3B18), Color(0xFF383C33)
+    Color(0xFF292C25), Color(0xFF3A3027), Color(0xFF383C33)
 )
 private val LocalSheiriPalette = compositionLocalOf { LightPalette }
 private val Canvas: Color @Composable get() = LocalSheiriPalette.current.canvas
 private val Ink: Color @Composable get() = LocalSheiriPalette.current.ink
-private val Lime: Color @Composable get() = LocalSheiriPalette.current.lime
+private val Accent: Color @Composable get() = LocalSheiriPalette.current.accent
 private val Muted: Color @Composable get() = LocalSheiriPalette.current.muted
 
 private data class Prompt(
@@ -135,10 +135,10 @@ fun SheiriApp() {
     CompositionLocalProvider(LocalSheiriPalette provides palette) {
         MaterialTheme(
             colorScheme = if (darkMode) darkColorScheme(
-                primary = Lime, onPrimary = Ink, background = Canvas,
+                primary = Accent, onPrimary = palette.onAccent, background = Canvas,
                 surface = palette.card, onSurface = Ink, surfaceVariant = palette.fieldFill
             ) else lightColorScheme(
-                primary = Lime, onPrimary = Ink, background = Canvas,
+                primary = Accent, onPrimary = palette.onAccent, background = Canvas,
                 surface = palette.card, onSurface = Ink, surfaceVariant = palette.fieldFill
             )
         ) {
@@ -190,7 +190,7 @@ fun SheiriApp() {
                                 editorCategory = "Writing"
                                 showEditor = true
                             },
-                            containerColor = Lime, contentColor = Ink,
+                            containerColor = Accent, contentColor = palette.onAccent,
                             shape = RoundedCornerShape(24.dp),
                             elevation = FloatingActionButtonDefaults.elevation(3.dp)
                         ) {
@@ -448,7 +448,7 @@ private fun EmptyPromptLibraryCard(onQuickCreate: (String) -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Box(Modifier.size(68.dp).graphicsLayer { translationY = offset }.clip(CircleShape).background(palette.chip), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.BookmarkBorder, null, tint = palette.lime, modifier = Modifier.size(36.dp))
+                Icon(Icons.Rounded.BookmarkBorder, null, tint = palette.accent, modifier = Modifier.size(36.dp))
             }
             Text("Your saved prompts will appear here", color = palette.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium)
             Text("Create a prompt and attach reference images.", color = palette.muted, style = MaterialTheme.typography.bodyMedium)
@@ -472,7 +472,7 @@ private fun EmptyStateAction(label: String, palette: SheiriPalette, onClick: () 
         shape = CircleShape, color = palette.chip, border = BorderStroke(1.dp, palette.divider)
     ) {
         Row(Modifier.padding(horizontal = 13.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            Icon(Icons.Rounded.Add, null, tint = palette.lime, modifier = Modifier.size(19.dp))
+            Icon(Icons.Rounded.Add, null, tint = palette.accent, modifier = Modifier.size(19.dp))
             Text(label, color = palette.ink, style = MaterialTheme.typography.labelLarge, maxLines = 1)
         }
     }
@@ -615,11 +615,11 @@ private fun PromptEditor(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val palette = LocalSheiriPalette.current
     val dark = isSystemInDarkTheme()
-    val selectedFill = if (dark) Color(0xFFE2E5D8) else palette.chipSelected
+    val selectedFill = palette.chipSelected
     val selectedText = if (dark) Color(0xFF1B1C17) else Ink
     val canSave = text.isNotBlank()
     val saveFill by animateColorAsState(
-        if (canSave) selectedFill else if (dark) Color(0xFF2D2F27) else Color(0xFFD8D8CF),
+        if (canSave) selectedFill else palette.fieldFill,
         label = "saveButtonColor"
     )
 
@@ -684,7 +684,7 @@ private fun PromptEditor(
                 Box(
                     Modifier.fillMaxWidth().height(54.dp).clip(CircleShape).drawBehind {
                         drawRoundRect(
-                            color = if (dark) Color(0xFF5A5D52) else palette.divider,
+                            color = palette.divider,
                             cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.height / 2),
                             style = androidx.compose.ui.graphics.drawscope.Stroke(
                                 width = 1.dp.toPx(),
@@ -709,7 +709,7 @@ private fun PromptEditor(
                     },
                     enabled = canSave, shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = saveFill, contentColor = selectedText,
-                        disabledContainerColor = saveFill, disabledContentColor = if (dark) Color(0xFF6E7166) else Muted),
+                        disabledContainerColor = saveFill, disabledContentColor = Muted),
                     contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
                 ) { Text(if (initialPrompt == null) "Save prompt" else "Update prompt", fontWeight = FontWeight.SemiBold) }
             }
@@ -738,10 +738,10 @@ private fun PromptEditor(
 @Composable
 private fun editorFieldColors() = TextFieldDefaults.colors(
     focusedTextColor = Ink, unfocusedTextColor = Ink, disabledTextColor = Muted,
-    cursorColor = Lime, focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted,
-    focusedContainerColor = if (isSystemInDarkTheme()) Color(0xFF262821) else LocalSheiriPalette.current.fieldFill,
-    unfocusedContainerColor = if (isSystemInDarkTheme()) Color(0xFF262821) else LocalSheiriPalette.current.fieldFill,
-    disabledContainerColor = if (isSystemInDarkTheme()) Color(0xFF262821) else LocalSheiriPalette.current.fieldFill,
+    cursorColor = Accent, focusedPlaceholderColor = Muted, unfocusedPlaceholderColor = Muted,
+    focusedContainerColor = LocalSheiriPalette.current.fieldFill,
+    unfocusedContainerColor = LocalSheiriPalette.current.fieldFill,
+    disabledContainerColor = LocalSheiriPalette.current.fieldFill,
     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent
 )
 
@@ -774,7 +774,7 @@ private fun CollectionsScreen(prompts: List<Prompt>, onCopy: (Prompt) -> Unit, o
                     ) {
                         Column(Modifier.padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Folder, null, tint = Lime)
+                                Icon(Icons.Rounded.Folder, null, tint = Accent)
                                 Spacer(Modifier.width(10.dp))
                                 Column(Modifier.weight(1f).clickable {
                                     expandedCategories = if (expanded) expandedCategories - category else expandedCategories + category
@@ -873,7 +873,7 @@ private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Un
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = palette.onAccent)
                 ) {
                     AnimatedContent(targetState = checking, label = "updateButtonState") { loading ->
                         if (loading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -890,7 +890,7 @@ private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Un
                 Text("Export prompts and categories as JSON, or import a backup.", color = Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { exportPicker.launch("sheiri-backup.json") }) { Icon(Icons.Rounded.Upload, null); Text("Export") }
-                    Button(onClick = { importPicker.launch(arrayOf("application/json", "text/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Icon(Icons.Rounded.Download, null); Text("Import") }
+                    Button(onClick = { importPicker.launch(arrayOf("application/json", "text/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = palette.onAccent)) { Icon(Icons.Rounded.Download, null); Text("Import") }
                 }
             }
         }
