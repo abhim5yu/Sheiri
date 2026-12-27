@@ -10,8 +10,8 @@ android {
         applicationId = "com.sheiri.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 5
-        versionName = "1.0.3"
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 6
+        versionName = System.getenv("APP_VERSION_NAME") ?: "1.0.3"
     }
     signingConfigs {
         create("release") {
