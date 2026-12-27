@@ -865,9 +865,9 @@ private fun checkLatestRelease(): UpdateResult {
                 } ?: return@firstNotNullOfOrNull null
                 release to apk.optString("browser_download_url")
             } ?: return UpdateResult("No published release with an APK was found.")
-        val latestVersion = latestWithApk.first.optString("tag_name").removePrefix("v").substringBefore("-")
+        val latestVersion = latestWithApk.first.optString("tag_name").removePrefix("v")
         val currentVersion = BuildConfig.VERSION_NAME
-        fun parts(version: String) = version.split(".").map { it.toIntOrNull() ?: 0 }
+        fun parts(version: String) = version.split(Regex("[^0-9]+")).mapNotNull(String::toIntOrNull)
         val latestParts = parts(latestVersion)
         val currentParts = parts(currentVersion)
         val comparison = (0 until maxOf(latestParts.size, currentParts.size)).firstNotNullOfOrNull { i ->
