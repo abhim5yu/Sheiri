@@ -530,7 +530,10 @@ private fun PromptCard(
     ) {
         Column(Modifier.padding(18.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).clickable { expanded = !expanded }) {
+                Column(Modifier.weight(1f).clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null
+                ) { expanded = !expanded }) {
                     Text(prompt.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Ink)
                     Spacer(Modifier.height(7.dp))
                     Text(prompt.text, style = MaterialTheme.typography.bodyLarge, color = Ink,
