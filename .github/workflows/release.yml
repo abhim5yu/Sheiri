@@ -46,6 +46,16 @@ jobs:
           echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > app/sheiri-release.p12
           test -s app/sheiri-release.p12
 
+      - name: Set app version
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+          else
+            BASE_VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
+            VERSION="${BASE_VERSION}-build.${GITHUB_RUN_NUMBER}"
+          fi
+          echo "APP_VERSION_NAME=$VERSION" >> "$GITHUB_ENV"
+
       - name: Build signed release APK
         env:
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
@@ -73,7 +83,7 @@ jobs:
           else
             VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
             test -n "$VERSION" || (echo "::error::Could not read versionName" && exit 1)
-            TAG="v${VERSION}-build.${GITHUB_RUN_NUMBER}"
+            TAG="v${VERSION}"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "name=Sheiri $TAG" >> "$GITHUB_OUTPUT"
