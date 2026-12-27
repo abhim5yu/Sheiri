@@ -7,6 +7,7 @@ Sheiri is a local-first Android prompt library. Preserve its existing UI, behavi
 2. Inspect the exact screen, state owner, persistence path, and related workflow before changing anything.
 3. Keep the task narrow. Prefer the smallest correct change; do not rewrite working code or add dependencies for convenience.
 4. For UI work, inspect the existing Compose components and preserve the current visual language.
+5. Apply `.claude/rules/ui-ux.md` to every UI, animation, UX, or color change and review.
 
 ## Project map
 - `app/src/main/java/com/sheiri/app/MainActivity.kt`: current Compose app, screens, prompt model, local JSON persistence, import/export, and release update checker.
