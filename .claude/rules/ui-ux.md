@@ -3,6 +3,7 @@
 These standards are mandatory for every UI screen/component implementation and review in Sheiri. Read the relevant reference before making a substantial design decision; use the native Android/Compose equivalent where a web reference describes browser-only behavior.
 
 ## Reference sources
+- UI Skills: https://github.com/ibelick/ui-skills (apply the relevant baseline-ui, improve-ui, and fixing-accessibility guidance, adapted to native Android Compose)
 - Material 3 UI and layout: https://m3.material.io/
 - Responsive design fundamentals: https://web.dev/learn/design
 - Animation principles: https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_animations/Using_CSS_animations
@@ -15,7 +16,8 @@ These standards are mandatory for every UI screen/component implementation and r
 ## Design system
 - Use semantic design tokens for color, spacing, typography, shape, and motion. Do not introduce one-off hardcoded values in individual composables.
 - Keep tokens centralized and semantic (for example: background, surface, primary text, secondary text, outline, accent, error, selected state).
-- Preserve Sheiri's established visual identity unless the task explicitly requests a redesign. Do not add gradients, gloss, decorative effects, or new accent colors without a clear requirement.
+- Preserve Sheiri's established visual identity unless the task explicitly requests a redesign. Current direction: warm ivory/charcoal neutrals with a restrained warm amber accent; no green or blue accents. Do not add gradients, gloss, decorative effects, or new accent colors without a clear requirement.
+- Apply UI Skills as design guidance, not as a web-stack migration: do not add Tailwind, React, browser APIs, or web-only dependencies to this native Android app.
 - Maintain hierarchy, readable typography, consistent spacing, and layouts that adapt to narrow screens, large font scales, and changing content.
 
 ## Interaction states and UX
