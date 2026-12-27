@@ -826,7 +826,7 @@ private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Un
         uri?.let { runCatching { context.contentResolver.openOutputStream(it)?.bufferedWriter()?.use { out -> out.write(encodePrompts(prompts)) } } }
     }
     val importPicker = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { runCatching { context.contentResolver.openInputStream(it)?.bufferedReader()?.use { input -> decodePrompts(input.readText()) } }.onSuccess(onImport) }
+        uri?.let { selected -> runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { input -> decodePrompts(input.readText()) } ?: error("Could not open backup file") }.onSuccess { imported -> onImport(imported) } }
     }
     val imageCount = prompts.sumOf { it.images.size }
     Column(
