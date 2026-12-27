@@ -609,6 +609,7 @@ private fun PromptEditor(
     var customCategory by remember { mutableStateOf("") }
     var showCustomCategory by remember { mutableStateOf(false) }
     var images by remember(initialPrompt?.id) { mutableStateOf(initialPrompt?.images ?: emptyList()) }
+    val context = LocalContext.current
     val baseCategories = listOf("Writing", "Coding", "Marketing", "Image generation", "Design", "Productivity")
     val categories = (baseCategories + if (category !in baseCategories) listOf(category) else emptyList()).distinct()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { selected ->
