@@ -118,14 +118,16 @@ private val pageOrder = listOf("Home", "Collections", "Settings")
 @Composable
 fun SheiriApp() {
     var page by remember { mutableStateOf("Home") }
-    var prompts by remember { mutableStateOf(emptyList<Prompt>()) }
+    val context = LocalContext.current
+    var prompts by remember { mutableStateOf(loadPrompts(context)) }
+    var viewingPrompt by remember { mutableStateOf<Prompt?>(null) }
     var search by remember { mutableStateOf("") }
     var homeCategory by remember { mutableStateOf("All") }
     var showEditor by remember { mutableStateOf(false) }
     var editorCategory by remember { mutableStateOf("Writing") }
     var editingPrompt by remember { mutableStateOf<Prompt?>(null) }
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    LaunchedEffect(prompts) { savePrompts(context, prompts) }
     val snackbarHostState = remember { SnackbarHostState() }
     val darkMode = isSystemInDarkTheme()
     val palette = if (darkMode) DarkPalette else LightPalette
@@ -223,6 +225,7 @@ fun SheiriApp() {
                                 showEditor = true
                             },
                             onCopy = { prompt -> copyPrompt(context, prompt) },
+                            onView = { viewingPrompt = it },
                             onEdit = { prompt ->
                                 editingPrompt = prompt
                                 editorCategory = prompt.category
@@ -244,17 +247,28 @@ fun SheiriApp() {
                         "Collections" -> CollectionsScreen(
                             prompts = prompts,
                             onCopy = { copyPrompt(context, it) },
+                            onView = { viewingPrompt = it },
+                            onEdit = { editingPrompt = it; editorCategory = it.category; showEditor = true },
                             onFilter = { category ->
                                 homeCategory = category
                                 search = ""
                                 page = "Home"
                             }
                         )
-                        else -> SettingsScreen(prompts = prompts)
+                        else -> SettingsScreen(prompts = prompts, onImport = { imported -> prompts = (imported + prompts).distinctBy { it.id } })
                     }
                 }
             }
 
+            viewingPrompt?.let { prompt ->
+                AlertDialog(
+                    onDismissRequest = { viewingPrompt = null },
+                    title = { Text(prompt.title) },
+                    text = { Text(prompt.text) },
+                    confirmButton = { TextButton(onClick = { viewingPrompt = null; editingPrompt = prompt; editorCategory = prompt.category; showEditor = true }) { Text("Edit") } },
+                    dismissButton = { TextButton(onClick = { viewingPrompt = null }) { Text("Close") } }
+                )
+            }
             if (showEditor) {
                 PromptEditor(
                     initialCategory = editorCategory,
@@ -275,6 +289,38 @@ fun SheiriApp() {
     }
 }
 
+private fun loadPrompts(context: Context): List<Prompt> = runCatching {
+    val data = context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getString("prompts", "[]")!!
+    val array = org.json.JSONArray(data)
+    (0 until array.length()).map { i ->
+        val p = array.getJSONObject(i)
+        Prompt(p.getLong("id"), p.optString("title"), p.getString("text"), p.optString("category", "Writing"),
+            (0 until p.optJSONArray("images").orEmptyLength()).map { Uri.parse(p.getJSONArray("images").getString(it)) })
+    }
+}.getOrDefault(emptyList())
+
+private fun org.json.JSONArray?.orEmptyLength() = this?.length() ?: 0
+
+private fun savePrompts(context: Context, prompts: List<Prompt>) {
+    val data = org.json.JSONArray().apply { prompts.forEach { p ->
+        put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category)
+            .put("images", org.json.JSONArray(p.images.map(Uri::toString))))
+    } }
+    context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).edit().putString("prompts", data.toString()).apply()
+}
+
+private fun encodePrompts(prompts: List<Prompt>) = org.json.JSONArray().apply { prompts.forEach { p ->
+    put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category))
+} }.toString(2)
+
+private fun decodePrompts(json: String): List<Prompt> {
+    val array = org.json.JSONArray(json)
+    return (0 until array.length()).map { i -> array.getJSONObject(i).let { p ->
+        Prompt(p.optLong("id", System.currentTimeMillis() + i), p.optString("title"), p.getString("text"),
+            p.optString("category", "Writing"), emptyList())
+    } }
+}
+
 private fun copyPrompt(context: Context, prompt: Prompt) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
     clipboard.setPrimaryClip(ClipData.newPlainText(prompt.title, prompt.text))
@@ -291,7 +337,8 @@ private fun HomeScreen(
     onQuickCreate: (String) -> Unit,
     onCopy: (Prompt) -> Unit,
     onEdit: (Prompt) -> Unit,
-    onDelete: (Prompt) -> Unit
+    onDelete: (Prompt) -> Unit,
+    onView: (Prompt) -> Unit
 ) {
     val categories = remember(prompts) { listOf("All") + prompts.map { it.category }.distinct().sorted() }
     val filtered = prompts.filter {
@@ -373,7 +420,7 @@ private fun HomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(filtered, key = { it.id }) { prompt ->
-                        PromptCard(prompt, onCopy, onEdit, onDelete, Modifier.animateItem())
+                        PromptCard(prompt, onCopy, onEdit, onDelete, onView, Modifier.animateItem())
                     }
                 }
             }
@@ -465,6 +512,7 @@ private fun PromptCard(
     onCopy: (Prompt) -> Unit,
     onEdit: (Prompt) -> Unit,
     onDelete: (Prompt) -> Unit,
+    onView: (Prompt) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -520,6 +568,7 @@ private fun PromptCard(
             }
             AnimatedVisibility(expanded, enter = fadeIn() + slideInHorizontally { it / 8 }, exit = fadeOut() + slideOutHorizontally { it / 8 }) {
                 Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = { onView(prompt) }) { Icon(Icons.Rounded.Visibility, null, Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("View", color = Ink) }
                     TextButton(onClick = { onEdit(prompt) }) {
                         Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Edit", color = Ink)
                     }
@@ -570,7 +619,7 @@ private fun PromptEditor(
     val dark = isSystemInDarkTheme()
     val selectedFill = if (dark) Color(0xFFE2E5D8) else palette.chipSelected
     val selectedText = if (dark) Color(0xFF1B1C17) else Ink
-    val canSave = title.isNotBlank() && text.isNotBlank()
+    val canSave = text.isNotBlank()
     val saveFill by animateColorAsState(
         if (canSave) selectedFill else if (dark) Color(0xFF2D2F27) else Color(0xFFD8D8CF),
         label = "saveButtonColor"
@@ -658,7 +707,7 @@ private fun PromptEditor(
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
-                        onSave(Prompt(initialPrompt?.id ?: System.currentTimeMillis(), title.trim(), text.trim(), category, images))
+                        onSave(Prompt(initialPrompt?.id ?: System.currentTimeMillis(), title.trim().ifBlank { text.trim().lineSequence().first().take(40).ifBlank { "Untitled prompt" } }, text.trim(), category, images))
                     },
                     enabled = canSave, shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = saveFill, contentColor = selectedText,
@@ -699,13 +748,14 @@ private fun editorFieldColors() = TextFieldDefaults.colors(
 )
 
 @Composable
-private fun CollectionsScreen(prompts: List<Prompt>, onCopy: (Prompt) -> Unit, onFilter: (String) -> Unit) {
+private fun CollectionsScreen(prompts: List<Prompt>, onCopy: (Prompt) -> Unit, onView: (Prompt) -> Unit, onEdit: (Prompt) -> Unit, onFilter: (String) -> Unit) {
     var expandedCategories by remember { mutableStateOf(setOf<String>()) }
     val groups = remember(prompts) { prompts.groupBy { it.category }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
     Column(Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 12.dp)) {
         Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Ink)
         Spacer(Modifier.height(26.dp))
         Text("Collections", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Ink)
+        Text("Choose a category when creating or editing a prompt. It is added here automatically.", color = Muted, style = MaterialTheme.typography.bodySmall)
         Spacer(Modifier.height(14.dp))
         if (groups.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -752,6 +802,8 @@ private fun CollectionsScreen(prompts: List<Prompt>, onCopy: (Prompt) -> Unit, o
                                                 Text(prompt.text, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                                             }
                                             Spacer(Modifier.width(8.dp))
+                                            TextButton(onClick = { onView(prompt) }) { Text("View") }
+                                            TextButton(onClick = { onEdit(prompt) }) { Text("Edit") }
                                             CopyPill { onCopy(prompt) }
                                         }
                                     }
@@ -766,12 +818,18 @@ private fun CollectionsScreen(prompts: List<Prompt>, onCopy: (Prompt) -> Unit, o
 }
 
 @Composable
-private fun SettingsScreen(prompts: List<Prompt>, modifier: Modifier = Modifier) {
+private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Unit, modifier: Modifier = Modifier) {
     var status by remember { mutableStateOf("Check whether a new version is available.") }
     var checking by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val categories = prompts.map { it.category }.distinct().size
+    val exportPicker = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        uri?.let { runCatching { context.contentResolver.openOutputStream(it)?.bufferedWriter()?.use { out -> out.write(encodePrompts(prompts)) } } }
+    }
+    val importPicker = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { runCatching { context.contentResolver.openInputStream(it)?.bufferedReader()?.use { input -> decodePrompts(input.readText()) } }.onSuccess(onImport) }
+    }
     val imageCount = prompts.sumOf { it.images.size }
     Column(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(22.dp),
@@ -825,6 +883,16 @@ private fun SettingsScreen(prompts: List<Prompt>, modifier: Modifier = Modifier)
                             Text("Checking…")
                         } else Text("Check for updates")
                     }
+                }
+            }
+        }
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Backup & restore", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+                Text("Export prompts and categories as JSON, or import a backup.", color = Muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { exportPicker.launch("sheiri-backup.json") }) { Icon(Icons.Rounded.Upload, null); Text("Export") }
+                    Button(onClick = { importPicker.launch(arrayOf("application/json", "text/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Ink)) { Icon(Icons.Rounded.Download, null); Text("Import") }
                 }
             }
         }
