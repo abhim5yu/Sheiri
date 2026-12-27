@@ -190,7 +190,7 @@ fun SheiriApp() {
                                 editorCategory = "Writing"
                                 showEditor = true
                             },
-                            containerColor = Accent, contentColor = palette.onAccent,
+                            containerColor = Accent, contentColor = LocalSheiriPalette.current.onAccent,
                             shape = RoundedCornerShape(24.dp),
                             elevation = FloatingActionButtonDefaults.elevation(3.dp)
                         ) {
