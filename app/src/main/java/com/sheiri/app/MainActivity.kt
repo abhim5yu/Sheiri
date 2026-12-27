@@ -614,9 +614,8 @@ private fun PromptEditor(
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val palette = LocalSheiriPalette.current
-    val dark = isSystemInDarkTheme()
     val selectedFill = palette.chipSelected
-    val selectedText = if (dark) Color(0xFF1B1C17) else Ink
+    val selectedText = Ink
     val canSave = text.isNotBlank()
     val saveFill by animateColorAsState(
         if (canSave) selectedFill else palette.fieldFill,
