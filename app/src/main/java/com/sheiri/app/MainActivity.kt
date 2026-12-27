@@ -310,14 +310,14 @@ private fun savePrompts(context: Context, prompts: List<Prompt>) {
 }
 
 private fun encodePrompts(prompts: List<Prompt>) = org.json.JSONArray().apply { prompts.forEach { p ->
-    put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category))
+    put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category).put("images", org.json.JSONArray(p.images.map(Uri::toString))))
 } }.toString(2)
 
 private fun decodePrompts(json: String): List<Prompt> {
     val array = org.json.JSONArray(json)
     return (0 until array.length()).map { i -> array.getJSONObject(i).let { p ->
         Prompt(p.optLong("id", System.currentTimeMillis() + i), p.optString("title"), p.getString("text"),
-            p.optString("category", "Writing"), emptyList())
+            p.optString("category", "Writing"), (0 until p.optJSONArray("images").orEmptyLength()).map { Uri.parse(p.getJSONArray("images").getString(it)) })
     } }
 }
 
@@ -612,7 +612,7 @@ private fun PromptEditor(
     val baseCategories = listOf("Writing", "Coding", "Marketing", "Image generation", "Design", "Productivity")
     val categories = (baseCategories + if (category !in baseCategories) listOf(category) else emptyList()).distinct()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(10)) { selected ->
-        images = (images + selected).distinct()
+        selected.forEach { runCatching { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }; images = (images + selected).distinct()
     }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val palette = LocalSheiriPalette.current
