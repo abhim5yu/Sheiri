@@ -872,7 +872,7 @@ private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Un
                             }
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = palette.onAccent)
+                    colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = LocalSheiriPalette.current.onAccent)
                 ) {
                     AnimatedContent(targetState = checking, label = "updateButtonState") { loading ->
                         if (loading) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -889,7 +889,7 @@ private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Un
                 Text("Export prompts and categories as JSON, or import a backup.", color = Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { exportPicker.launch("sheiri-backup.json") }) { Icon(Icons.Rounded.Upload, null); Text("Export") }
-                    Button(onClick = { importPicker.launch(arrayOf("application/json", "text/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = palette.onAccent)) { Icon(Icons.Rounded.Download, null); Text("Import") }
+                    Button(onClick = { importPicker.launch(arrayOf("application/json", "text/*")) }, colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = LocalSheiriPalette.current.onAccent)) { Icon(Icons.Rounded.Download, null); Text("Import") }
                 }
             }
         }
