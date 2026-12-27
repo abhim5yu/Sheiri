@@ -81,9 +81,8 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             TAG="${{ github.ref_name }}"
           else
-            VERSION="$(sed -n 's/.*versionName = "\([^"]*\)".*/\1/p' app/build.gradle.kts | head -n1)"
-            test -n "$VERSION" || (echo "::error::Could not read versionName" && exit 1)
-            TAG="v${VERSION}"
+            test -n "$APP_VERSION_NAME" || (echo "::error::APP_VERSION_NAME is empty" && exit 1)
+            TAG="v${APP_VERSION_NAME}"
           fi
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "name=Sheiri $TAG" >> "$GITHUB_OUTPUT"
