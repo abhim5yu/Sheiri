@@ -523,8 +523,7 @@ private fun PromptCard(
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "expandChevron")
     Card(
         modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
-            .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium))
-            .clickable(interactionSource = interaction, indication = null) { expanded = !expanded },
+            .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)),
         shape = RoundedCornerShape(22.dp),
         colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -566,15 +565,13 @@ private fun PromptCard(
                 Spacer(Modifier.weight(1f))
                 CopyPill { onCopy(prompt) }
             }
-            AnimatedVisibility(expanded, enter = fadeIn() + slideInHorizontally { it / 8 }, exit = fadeOut() + slideOutHorizontally { it / 8 }) {
-                Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { onView(prompt) }) { Icon(Icons.Rounded.Visibility, null, Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("View", color = Ink) }
-                    TextButton(onClick = { onEdit(prompt) }) {
-                        Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Edit", color = Ink)
-                    }
-                    TextButton(onClick = { onDelete(prompt) }) {
-                        Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Delete", color = MaterialTheme.colorScheme.error)
-                    }
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { onView(prompt) }) { Icon(Icons.Rounded.Visibility, null, Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("View", color = Ink) }
+                TextButton(onClick = { onEdit(prompt) }) {
+                    Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Edit", color = Ink)
+                }
+                TextButton(onClick = { onDelete(prompt) }) {
+                    Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Delete", color = MaterialTheme.colorScheme.error)
                 }
             }
         }
