@@ -539,8 +539,15 @@ private fun PromptCard(
                     Text(prompt.text, style = MaterialTheme.typography.bodyLarge, color = Ink,
                         maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = { expanded = !expanded }) {
-                    Icon(Icons.Rounded.ExpandMore, "Expand prompt", tint = Muted, modifier = Modifier.graphicsLayer { rotationZ = rotation })
+                Box(
+                    Modifier.size(48.dp).clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) { expanded = !expanded },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.ExpandMore, "Expand prompt", tint = Muted,
+                        modifier = Modifier.graphicsLayer { rotationZ = rotation })
                 }
             }
             if (prompt.images.isNotEmpty()) {
