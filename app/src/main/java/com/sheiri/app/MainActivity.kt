@@ -40,6 +40,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items as gridItems
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -85,10 +89,10 @@ private val LightPalette = SheiriPalette(
     Color(0xFFECEBE3), Color(0xFFF0E4D7), Color(0xFFD9D8CE)
 )
 private val DarkPalette = SheiriPalette(
-    Color(0xFF121311), Color(0xFFF1F3EE), Color(0xFFD7B58F), Color(0xFF171914), Color(0xFFADB2A8),
-    Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF3A3027),
-    Color(0xFF1D1F1B), Color(0xFF1D1F1B), Color(0xFF292C25),
-    Color(0xFF292C25), Color(0xFF3A3027), Color(0xFF383C33)
+    Color(0xFF12100E), Color(0xFFF7EEE7), Color(0xFFFFB58F), Color(0xFF251B16), Color(0xFFBDB2A7),
+    Color(0xFF28231F), Color(0xFF211D19), Color(0xFF49372D),
+    Color(0xFF25211D), Color(0xFF211D19), Color(0xFF2D2722),
+    Color(0xFF484B32), Color(0xFF514033), Color(0xFF403832)
 )
 private val LocalSheiriPalette = compositionLocalOf { LightPalette }
 private val Canvas: Color @Composable get() = LocalSheiriPalette.current.canvas
@@ -101,7 +105,8 @@ private data class Prompt(
     val title: String,
     val text: String,
     val category: String,
-    val images: List<Uri>
+    val images: List<Uri>,
+    val isPinned: Boolean = false
 )
 
 class MainActivity : ComponentActivity() {
@@ -120,6 +125,7 @@ fun SheiriApp() {
     var page by remember { mutableStateOf("Home") }
     val context = LocalContext.current
     var prompts by remember { mutableStateOf(loadPrompts(context)) }
+    var pinnedCollections by remember { mutableStateOf(context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getStringSet("pinned_collections", emptySet())?.toSet() ?: emptySet()) }
     var viewingPrompt by remember { mutableStateOf<Prompt?>(null) }
     var search by remember { mutableStateOf("") }
     var homeCategory by remember { mutableStateOf("All") }
@@ -216,6 +222,12 @@ fun SheiriApp() {
                     when (target) {
                         "Home" -> HomeScreen(
                             prompts = prompts, search = search, selectedCategory = homeCategory,
+                            pinnedCollections = pinnedCollections,
+                            onTogglePromptPin = { target -> prompts = prompts.map { if (it.id == target.id) it.copy(isPinned = !it.isPinned) else it } },
+                            onToggleCollectionPin = { category ->
+                                pinnedCollections = if (category in pinnedCollections) pinnedCollections - category else pinnedCollections + category
+                                context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).edit().putStringSet("pinned_collections", pinnedCollections).apply()
+                            },
                             onSearchChange = { search = it },
                             onCategoryChange = { homeCategory = it },
                             onSettingsClick = { page = "Settings" },
@@ -246,6 +258,11 @@ fun SheiriApp() {
                         )
                         "Collections" -> CollectionsScreen(
                             prompts = prompts,
+                            pinnedCollections = pinnedCollections,
+                            onToggleCollectionPin = { category ->
+                                pinnedCollections = if (category in pinnedCollections) pinnedCollections - category else pinnedCollections + category
+                                context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).edit().putStringSet("pinned_collections", pinnedCollections).apply()
+                            },
                             onCopy = { copyPrompt(context, it) },
                             onView = { viewingPrompt = it },
                             onEdit = { editingPrompt = it; editorCategory = it.category; showEditor = true },
@@ -295,7 +312,8 @@ private fun loadPrompts(context: Context): List<Prompt> = runCatching {
     (0 until array.length()).map { i ->
         val p = array.getJSONObject(i)
         Prompt(p.getLong("id"), p.optString("title"), p.getString("text"), p.optString("category", "Writing"),
-            (0 until p.optJSONArray("images").orEmptyLength()).map { Uri.parse(p.getJSONArray("images").getString(it)) })
+            (0 until p.optJSONArray("images").orEmptyLength()).map { Uri.parse(p.getJSONArray("images").getString(it)) },
+            p.optBoolean("isPinned", false))
     }
 }.getOrDefault(emptyList())
 
@@ -304,20 +322,21 @@ private fun org.json.JSONArray?.orEmptyLength() = this?.length() ?: 0
 private fun savePrompts(context: Context, prompts: List<Prompt>) {
     val data = org.json.JSONArray().apply { prompts.forEach { p ->
         put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category)
-            .put("images", org.json.JSONArray(p.images.map(Uri::toString))))
+            .put("images", org.json.JSONArray(p.images.map(Uri::toString))).put("isPinned", p.isPinned))
     } }
     context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).edit().putString("prompts", data.toString()).apply()
 }
 
 private fun encodePrompts(prompts: List<Prompt>) = org.json.JSONArray().apply { prompts.forEach { p ->
-    put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category).put("images", org.json.JSONArray(p.images.map(Uri::toString))))
+    put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category).put("images", org.json.JSONArray(p.images.map(Uri::toString))).put("isPinned", p.isPinned))
 } }.toString(2)
 
 private fun decodePrompts(json: String): List<Prompt> {
     val array = org.json.JSONArray(json)
     return (0 until array.length()).map { i -> array.getJSONObject(i).let { p ->
         Prompt(p.optLong("id", System.currentTimeMillis() + i), p.optString("title"), p.getString("text"),
-            p.optString("category", "Writing"), (0 until p.optJSONArray("images").orEmptyLength()).map { Uri.parse(p.getJSONArray("images").getString(it)) })
+            p.optString("category", "Writing"), (0 until p.optJSONArray("images").orEmptyLength()).map { Uri.parse(p.getJSONArray("images").getString(it)) },
+            p.optBoolean("isPinned", false))
     } }
 }
 
@@ -331,6 +350,9 @@ private fun HomeScreen(
     prompts: List<Prompt>,
     search: String,
     selectedCategory: String,
+    pinnedCollections: Set<String>,
+    onTogglePromptPin: (Prompt) -> Unit,
+    onToggleCollectionPin: (String) -> Unit,
     onSearchChange: (String) -> Unit,
     onCategoryChange: (String) -> Unit,
     onSettingsClick: () -> Unit,
@@ -340,88 +362,105 @@ private fun HomeScreen(
     onDelete: (Prompt) -> Unit,
     onView: (Prompt) -> Unit
 ) {
+    val palette = LocalSheiriPalette.current
     val categories = remember(prompts) { listOf("All") + prompts.map { it.category }.distinct().sorted() }
     val filtered = prompts.filter {
         (selectedCategory == "All" || it.category == selectedCategory) &&
             (it.title.contains(search, true) || it.text.contains(search, true) || it.category.contains(search, true))
+    }.sortedByDescending { it.isPinned }
+    val pinnedGroups = remember(prompts, pinnedCollections) {
+        prompts.filter { it.category in pinnedCollections }.groupBy { it.category }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Ink)
-            IconButton(
-                onClick = onSettingsClick,
-                modifier = Modifier.size(48.dp).background(LocalSheiriPalette.current.searchFill, CircleShape)
-            ) { Icon(Icons.Rounded.Tune, contentDescription = "Settings", tint = Muted) }
+            Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Ink)
+            IconButton(onClick = onSettingsClick, modifier = Modifier.size(46.dp).background(palette.searchFill, CircleShape)) {
+                Icon(Icons.Rounded.Person, "Settings", tint = palette.accent)
+            }
+        }
+        Spacer(Modifier.height(20.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Your prompt library", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Ink)
+            Surface(color = palette.chipSelected, shape = CircleShape) {
+                Text("${prompts.size} prompts", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = palette.accent, style = MaterialTheme.typography.labelLarge)
+            }
         }
         Spacer(Modifier.height(18.dp))
         TextField(
             value = search, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("Search prompts", color = Muted) },
+            placeholder = { Text("Search prompts...", color = Muted) },
             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
             trailingIcon = {
-                AnimatedVisibility(search.isNotEmpty(), enter = fadeIn() + scaleIn(), exit = fadeOut() + scaleOut()) {
-                    IconButton(onClick = { onSearchChange("") }) { Icon(Icons.Rounded.Close, "Clear search") }
-                }
+                if (search.isNotEmpty()) IconButton(onClick = { onSearchChange("") }) { Icon(Icons.Rounded.Close, "Clear search") }
+                else Icon(Icons.Rounded.Tune, "Search filters", tint = Muted)
             },
             singleLine = true, shape = CircleShape,
             colors = TextFieldDefaults.colors(
-                unfocusedContainerColor = LocalSheiriPalette.current.searchFill,
-                focusedContainerColor = LocalSheiriPalette.current.searchFill,
-                disabledContainerColor = LocalSheiriPalette.current.searchFill,
-                focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
-                disabledIndicatorColor = Color.Transparent
+                unfocusedContainerColor = palette.searchFill, focusedContainerColor = palette.searchFill,
+                disabledContainerColor = palette.searchFill, focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent
             )
         )
-        Spacer(Modifier.height(22.dp))
-        Text("Your prompt library", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium, color = Ink)
-        Spacer(Modifier.height(12.dp))
-        if (prompts.isNotEmpty()) {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(bottom = 4.dp)) {
-                items(categories, key = { it }) { category ->
-                    val selected = selectedCategory == category
-                    val fill by animateColorAsState(
-                        if (selected) LocalSheiriPalette.current.chipSelected else LocalSheiriPalette.current.chip,
-                        label = "categoryPillColor"
-                    )
-                    Surface(
-                        onClick = { onCategoryChange(category) },
-                        shape = CircleShape, color = fill,
-                        border = BorderStroke(1.dp, if (selected) Color.Transparent else LocalSheiriPalette.current.divider)
-                    ) {
-                        Text(category, modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
-                            color = Ink, style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium)
+        Spacer(Modifier.height(16.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp), contentPadding = PaddingValues(bottom = 5.dp)) {
+            items(categories, key = { it }) { category ->
+                val selected = selectedCategory == category
+                Surface(onClick = { onCategoryChange(category) }, shape = RoundedCornerShape(12.dp),
+                    color = if (selected) palette.accent else Color.Transparent,
+                    border = if (selected) null else BorderStroke(1.dp, palette.divider)) {
+                    Row(Modifier.padding(horizontal = 15.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        if (selected) { Icon(Icons.Rounded.Check, null, tint = palette.onAccent, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)) }
+                        Text(category, color = if (selected) palette.onAccent else Ink, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
         }
-        AnimatedContent(
-            targetState = when {
-                prompts.isEmpty() && search.isBlank() -> "empty"
-                filtered.isEmpty() -> "none"
-                else -> "list"
-            },
-            label = "promptContent"
-        ) { state ->
-            when (state) {
-                "empty" -> Box(Modifier.fillMaxSize().padding(bottom = 68.dp), contentAlignment = Alignment.Center) {
-                    EmptyPromptLibraryCard(onQuickCreate)
-                }
-                "none" -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Icon(Icons.Rounded.SearchOff, null, tint = Muted, modifier = Modifier.size(34.dp))
-                        Text("No prompts found", color = Ink, fontWeight = FontWeight.SemiBold)
-                        Text("Try another search or category.", color = Muted, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = { onSearchChange(""); onCategoryChange("All") }) { Text("Reset filters", color = Ink) }
+        if (pinnedGroups.isNotEmpty() && search.isBlank() && selectedCategory == "All") {
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Pinned collections", style = MaterialTheme.typography.titleMedium, color = Ink, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.weight(1f))
+                Icon(Icons.Rounded.PushPin, null, tint = palette.accent, modifier = Modifier.size(17.dp))
+            }
+            Spacer(Modifier.height(8.dp))
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                items(pinnedGroups.toList(), key = { it.first }) { (category, items) ->
+                    Surface(onClick = { onCategoryChange(category) }, color = palette.card, shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, palette.divider)) {
+                        Column(Modifier.width(145.dp).padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Icon(Icons.Rounded.Folder, null, tint = palette.accent)
+                            Text(category, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text("${items.size} prompts", color = Muted, style = MaterialTheme.typography.labelMedium)
+                        }
                     }
                 }
-                else -> LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(top = 10.dp, bottom = 104.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(filtered, key = { it.id }) { prompt ->
-                        PromptCard(prompt, onCopy, onEdit, onDelete, onView, Modifier.animateItem())
-                    }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(if (selectedCategory == "All") "Saved prompts" else selectedCategory, style = MaterialTheme.typography.titleMedium, color = Ink, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.weight(1f))
+            Text("${filtered.size} items", color = Muted, style = MaterialTheme.typography.labelSmall)
+        }
+        if (filtered.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Icon(Icons.Rounded.SearchOff, null, tint = Muted, modifier = Modifier.size(34.dp))
+                    Text(if (prompts.isEmpty()) "Your saved prompts will appear here" else "No prompts found", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text(if (prompts.isEmpty()) "Create your first prompt to get started." else "Try another search or category.", color = Muted)
+                    if (prompts.isEmpty()) Button(onClick = { onQuickCreate("Writing") }) { Text("New prompt") }
+                }
+            }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(minSize = 158.dp),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 10.dp, bottom = 108.dp),
+                horizontalArrangement = Arrangement.spacedBy(11.dp),
+                verticalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                gridItems(filtered, key = { it.id }, span = { if (it.isPinned) GridItemSpan(maxLineSpan) else GridItemSpan(1) }) { prompt ->
+                    PromptCard(prompt, onCopy, onEdit, onDelete, onView, onTogglePromptPin)
                 }
             }
         }
@@ -513,87 +552,70 @@ private fun PromptCard(
     onEdit: (Prompt) -> Unit,
     onDelete: (Prompt) -> Unit,
     onView: (Prompt) -> Unit,
-    modifier: Modifier = Modifier
+    onTogglePin: (Prompt) -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf(false) }
     var preview by remember { mutableStateOf<Uri?>(null) }
-    val interaction = remember { MutableInteractionSource() }
-    val pressed by interaction.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) .985f else 1f, label = "promptCardPress")
-    val rotation by animateFloatAsState(if (expanded) 180f else 0f, label = "expandChevron")
+    val palette = LocalSheiriPalette.current
     Card(
-        modifier = modifier.fillMaxWidth().graphicsLayer { scaleX = scale; scaleY = scale }
-            .animateContentSize(spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)),
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+        modifier = Modifier.fillMaxWidth().animateContentSize(spring()),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = palette.card),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.padding(18.dp)) {
+        Column(Modifier.padding(15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null
-                ) { expanded = !expanded }) {
-                    Text(prompt.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Spacer(Modifier.height(7.dp))
-                    Text(prompt.text, style = MaterialTheme.typography.bodyLarge, color = Ink,
-                        maxLines = if (expanded) Int.MAX_VALUE else 2, overflow = TextOverflow.Ellipsis)
+                Text(prompt.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (prompt.isPinned) Icon(Icons.Rounded.PushPin, "Pinned", tint = palette.accent, modifier = Modifier.size(17.dp))
+                Box {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Rounded.MoreVert, "Prompt options", tint = Muted)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(if (prompt.isPinned) "Unpin prompt" else "Pin prompt") },
+                            leadingIcon = { Icon(if (prompt.isPinned) Icons.Rounded.PushPin else Icons.Rounded.PushPin, null) },
+                            onClick = { onTogglePin(prompt); menu = false })
+                        DropdownMenuItem(text = { Text("View") }, leadingIcon = { Icon(Icons.Rounded.Visibility, null) }, onClick = { onView(prompt); menu = false })
+                        DropdownMenuItem(text = { Text("Edit") }, leadingIcon = { Icon(Icons.Rounded.Edit, null) }, onClick = { onEdit(prompt); menu = false })
+                        DropdownMenuItem(text = { Text("Delete", color = MaterialTheme.colorScheme.error) }, leadingIcon = { Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error) }, onClick = { onDelete(prompt); menu = false })
+                    }
                 }
-                Box(
-                    Modifier.size(48.dp).clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) { expanded = !expanded },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.ExpandMore, "Expand prompt", tint = Muted,
-                        modifier = Modifier.graphicsLayer { rotationZ = rotation })
+            }
+            Spacer(Modifier.height(6.dp))
+            Column(Modifier.fillMaxWidth().clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { expanded = !expanded }) {
+                Text(prompt.text, style = MaterialTheme.typography.bodyMedium, color = palette.muted,
+                    maxLines = if (expanded) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis)
+                if (prompt.text.length > 110) {
+                    Text(if (expanded) "Show less" else "Read more", color = palette.accent, style = MaterialTheme.typography.labelMedium)
                 }
             }
             if (prompt.images.isNotEmpty()) {
-                Spacer(Modifier.height(13.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Spacer(Modifier.height(10.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                     items(prompt.images) { uri ->
-                        AsyncImage(
-                            model = uri, contentDescription = "Prompt reference image",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.size(76.dp).clip(RoundedCornerShape(12.dp)).clickable { preview = uri }
-                        )
+                        AsyncImage(model = uri, contentDescription = "Prompt reference image", contentScale = ContentScale.Crop,
+                            modifier = Modifier.size(58.dp).clip(RoundedCornerShape(10.dp)).clickable { preview = uri })
                     }
                 }
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = LocalSheiriPalette.current.chip, shape = RoundedCornerShape(8.dp)) {
-                    Text(prompt.category, Modifier.padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge, color = Ink)
-                }
-                if (prompt.images.isNotEmpty()) {
-                    Spacer(Modifier.width(8.dp))
-                    Icon(Icons.Rounded.Image, null, tint = Muted, modifier = Modifier.size(16.dp))
-                    Text("${prompt.images.size}", color = Muted, style = MaterialTheme.typography.labelMedium)
+                Surface(color = palette.chip, shape = RoundedCornerShape(9.dp)) {
+                    Text(prompt.category.lowercase(), Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.labelMedium, color = palette.ink)
                 }
                 Spacer(Modifier.weight(1f))
                 CopyPill { onCopy(prompt) }
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = { onView(prompt) }) { Icon(Icons.Rounded.Visibility, null, Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("View", color = Ink) }
-                TextButton(onClick = { onEdit(prompt) }) {
-                    Icon(Icons.Rounded.Edit, null, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Edit", color = Ink)
-                }
-                TextButton(onClick = { onDelete(prompt) }) {
-                    Icon(Icons.Rounded.DeleteOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(17.dp)); Spacer(Modifier.width(5.dp)); Text("Delete", color = MaterialTheme.colorScheme.error)
-                }
             }
         }
     }
     if (preview != null) {
         Dialog(onDismissRequest = { preview = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Box(Modifier.fillMaxSize().background(Color(0xF0000000)).clickable { preview = null }, contentAlignment = Alignment.Center) {
-                AsyncImage(
-                    model = preview, contentDescription = "Full-screen image preview",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().fillMaxHeight(.88f)
-                )
+                AsyncImage(model = preview, contentDescription = "Full-screen image preview", contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxWidth().fillMaxHeight(.88f))
                 IconButton(onClick = { preview = null }, modifier = Modifier.align(Alignment.TopEnd).padding(18.dp).background(Color.Black.copy(.55f), CircleShape)) {
                     Icon(Icons.Rounded.Close, "Close preview", tint = Color.White)
                 }
@@ -755,65 +777,81 @@ private fun editorFieldColors() = TextFieldDefaults.colors(
 )
 
 @Composable
-private fun CollectionsScreen(prompts: List<Prompt>, onCopy: (Prompt) -> Unit, onView: (Prompt) -> Unit, onEdit: (Prompt) -> Unit, onFilter: (String) -> Unit) {
+private fun CollectionsScreen(
+    prompts: List<Prompt>,
+    pinnedCollections: Set<String>,
+    onToggleCollectionPin: (String) -> Unit,
+    onCopy: (Prompt) -> Unit,
+    onView: (Prompt) -> Unit,
+    onEdit: (Prompt) -> Unit,
+    onFilter: (String) -> Unit
+) {
     var expandedCategories by remember { mutableStateOf(setOf<String>()) }
-    val groups = remember(prompts) { prompts.groupBy { it.category }.toSortedMap(String.CASE_INSENSITIVE_ORDER) }
-    Column(Modifier.fillMaxSize().padding(horizontal = 22.dp).padding(top = 12.dp)) {
-        Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Black, color = Ink)
-        Spacer(Modifier.height(26.dp))
-        Text("Collections", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Ink)
-        Text("Choose a category when creating or editing a prompt. It is added here automatically.", color = Muted, style = MaterialTheme.typography.bodySmall)
-        Spacer(Modifier.height(14.dp))
-        if (groups.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(Icons.Rounded.FolderOpen, null, tint = Muted, modifier = Modifier.size(38.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text("Your categories will appear here", color = Muted)
-                }
+    var menuCategory by remember { mutableStateOf<String?>(null) }
+    var search by remember { mutableStateOf("") }
+    val palette = LocalSheiriPalette.current
+    val groups = remember(prompts, search) {
+        prompts.filter { it.category.contains(search, true) || it.title.contains(search, true) }
+            .groupBy { it.category }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp)) {
+        Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Ink)
+        Spacer(Modifier.height(24.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Collections", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = Ink)
+            Surface(color = palette.chipSelected, shape = CircleShape) {
+                Text("${groups.size} collections", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = palette.accent, style = MaterialTheme.typography.labelLarge)
             }
+        }
+        Spacer(Modifier.height(18.dp))
+        TextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
+            placeholder = { Text("Search collections...", color = Muted) },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
+            trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Rounded.Close, "Clear") } else Icon(Icons.Rounded.Tune, null, tint = Muted) },
+            singleLine = true, shape = CircleShape,
+            colors = TextFieldDefaults.colors(unfocusedContainerColor = palette.searchFill, focusedContainerColor = palette.searchFill,
+                disabledContainerColor = palette.searchFill, focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent))
+        Spacer(Modifier.height(18.dp))
+        if (groups.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Your collections will appear here", color = Muted) }
         } else {
-            LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(groups.toList(), key = { it.first }) { (category, items) ->
-                    val expanded = category in expandedCategories
-                    Card(
-                        modifier = Modifier.fillMaxWidth().animateContentSize(spring()),
-                        shape = RoundedCornerShape(20.dp),
-                        colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card)
-                    ) {
-                        Column(Modifier.padding(16.dp)) {
+            LazyVerticalGrid(columns = GridCells.Adaptive(minSize = 155.dp), modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 18.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                gridItems(groups.toList(), key = { it.first }) { (category, items) ->
+                    val isPinned = category in pinnedCollections
+                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = palette.card),
+                        modifier = Modifier.fillMaxWidth().clickable { onFilter(category) }) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Rounded.Folder, null, tint = Accent)
-                                Spacer(Modifier.width(10.dp))
-                                Column(Modifier.weight(1f).clickable {
-                                    expandedCategories = if (expanded) expandedCategories - category else expandedCategories + category
-                                }) {
-                                    Text(category, color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium)
-                                    Text("${items.size} prompts", color = Muted, style = MaterialTheme.typography.labelMedium)
+                                Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(palette.chipSelected), contentAlignment = Alignment.Center) {
+                                    Icon(Icons.Rounded.Folder, null, tint = palette.accent)
                                 }
-                                TextButton(onClick = { onFilter(category) }) { Text("Filter", color = Ink) }
-                                IconButton(onClick = {
-                                    expandedCategories = if (expanded) expandedCategories - category else expandedCategories + category
-                                }) {
-                                    Icon(Icons.Rounded.ExpandMore, "Expand category", tint = Muted,
-                                        modifier = Modifier.graphicsLayer { rotationZ = if (expanded) 180f else 0f })
+                                Spacer(Modifier.weight(1f))
+                                Box {
+                                    IconButton(onClick = { menuCategory = category }, modifier = Modifier.size(32.dp)) {
+                                        Icon(Icons.Rounded.MoreVert, "Collection options", tint = Muted)
+                                    }
+                                    DropdownMenu(expanded = menuCategory == category, onDismissRequest = { menuCategory = null }) {
+                                        DropdownMenuItem(text = { Text(if (isPinned) "Unpin from Home" else "Pin to Home") },
+                                            leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
+                                            onClick = { onToggleCollectionPin(category); menuCategory = null })
+                                        DropdownMenuItem(text = { Text("Open collection") },
+                                            leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
+                                            onClick = { onFilter(category); menuCategory = null })
+                                    }
                                 }
                             }
-                            AnimatedVisibility(expanded) {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    items.forEach { prompt ->
-                                        HorizontalDivider(color = LocalSheiriPalette.current.divider)
-                                        Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(prompt.title, color = Ink, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                                Text(prompt.text, color = Muted, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                            Spacer(Modifier.width(8.dp))
-                                            TextButton(onClick = { onView(prompt) }) { Text("View") }
-                                            TextButton(onClick = { onEdit(prompt) }) { Text("Edit") }
-                                            CopyPill { onCopy(prompt) }
-                                        }
-                                    }
+                            Text(category, color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Surface(color = palette.chip, shape = CircleShape) {
+                                    Text("${items.size} prompts", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = palette.muted, style = MaterialTheme.typography.labelMedium)
+                                }
+                                if (isPinned) {
+                                    Spacer(Modifier.weight(1f))
+                                    Icon(Icons.Rounded.PushPin, "Pinned to Home", tint = palette.accent, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
