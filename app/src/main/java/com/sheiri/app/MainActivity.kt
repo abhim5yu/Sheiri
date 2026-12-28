@@ -835,7 +835,6 @@ private fun editorFieldColors() = TextFieldDefaults.colors(
     focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent
 )
 
-@Composable
 private val collectionPresetNames = listOf(
     "Work files", "Memories", "Scenic", "Workflow", "Pocket",
     "Collage", "Editorial", "Aurora", "Film", "Layered"
