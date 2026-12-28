@@ -59,6 +59,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -876,41 +878,121 @@ private fun CollectionsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 gridItems(groups.toList(), key = { it.first }) { (category, items) ->
                     val isPinned = category in pinnedCollections
-                    Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = palette.card),
-                        modifier = Modifier.fillMaxWidth().clickable { onFilter(category) }) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(palette.chipSelected), contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Folder, null, tint = palette.accent)
-                                }
-                                Spacer(Modifier.weight(1f))
-                                Box {
-                                    IconButton(onClick = { menuCategory = category }, modifier = Modifier.size(48.dp)) {
-                                        Icon(Icons.Rounded.MoreVert, "Collection options", tint = Muted)
-                                    }
-                                    DropdownMenu(expanded = menuCategory == category, onDismissRequest = { menuCategory = null }) {
-                                        DropdownMenuItem(text = { Text(if (isPinned) "Unpin from Home" else "Pin to Home") },
-                                            leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
-                                            onClick = { onToggleCollectionPin(category); menuCategory = null })
-                                        DropdownMenuItem(text = { Text("Open collection") },
-                                            leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
-                                            onClick = { onFilter(category); menuCategory = null })
-                                    }
-                                }
-                            }
-                            Text(category, color = Ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Surface(color = palette.chip, shape = CircleShape) {
-                                    Text("${items.size} ${if (items.size == 1) "prompt" else "prompts"}", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = palette.muted, style = MaterialTheme.typography.labelMedium)
-                                }
-                                if (isPinned) {
-                                    Spacer(Modifier.weight(1f))
-                                    Icon(Icons.Rounded.PushPin, "Pinned to Home", tint = palette.accent, modifier = Modifier.size(16.dp))
-                                }
-                            }
-                        }
+                    CollectionCoverCard(
+                        category = category,
+                        promptCount = items.size,
+                        isPinned = isPinned,
+                        menuExpanded = menuCategory == category,
+                        onCardClick = { onFilter(category) },
+                        onMenuClick = { menuCategory = category },
+                        onMenuDismiss = { menuCategory = null },
+                        onTogglePin = { onToggleCollectionPin(category); menuCategory = null },
+                        onOpen = { onFilter(category); menuCategory = null }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollectionCoverCard(
+    category: String,
+    promptCount: Int,
+    isPinned: Boolean,
+    menuExpanded: Boolean,
+    onCardClick: () -> Unit,
+    onMenuClick: () -> Unit,
+    onMenuDismiss: () -> Unit,
+    onTogglePin: () -> Unit,
+    onOpen: () -> Unit
+) {
+    val palette = LocalSheiriPalette.current
+    val colors = when ((category.hashCode() and Int.MAX_VALUE) % 4) {
+        0 -> listOf(Color(0xFF78BCEB), Color(0xFF315EDB), Color(0xFF20B8D2))
+        1 -> listOf(Color(0xFFFF5550), Color(0xFFEB1749), Color(0xFFFFA0A6))
+        2 -> listOf(Color(0xFF9B8BEF), Color(0xFF5545B8), Color(0xFFDF9DDB))
+        else -> listOf(Color(0xFF61C8A7), Color(0xFF237E83), Color(0xFFB4D96F))
+    }
+    Box(
+        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(25.dp))
+            .background(palette.card).clickable(onClick = onCardClick)
+    ) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.57f).background(Brush.linearGradient(colors))) {
+            // Layered paper artwork, drawn as lightweight native Compose shapes.
+            Box(
+                Modifier.align(Alignment.Center).offset(x = (-31).dp, y = 13.dp)
+                    .rotate(-8f).size(width = 86.dp, height = 105.dp)
+                    .clip(RoundedCornerShape(9.dp)).background(Color(0xFFF5F5F2))
+            )
+            Box(
+                Modifier.align(Alignment.Center).offset(x = 22.dp, y = 12.dp)
+                    .rotate(8f).size(width = 86.dp, height = 105.dp)
+                    .clip(RoundedCornerShape(9.dp)).background(Color(0xFFF9F9F6))
+            )
+            Column(
+                Modifier.align(Alignment.Center).offset(y = 18.dp)
+                    .rotate(-2f).size(width = 100.dp, height = 112.dp)
+                    .clip(RoundedCornerShape(9.dp)).background(Color(0xFFFFFEFC))
+                    .padding(horizontal = 13.dp, vertical = 15.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                repeat(4) { index ->
+                    Box(
+                        Modifier.fillMaxWidth(if (index == 1) .68f else .92f)
+                            .height(2.dp).clip(CircleShape).background(Color(0xFFE4E4E0))
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.fillMaxWidth(.58f).height(2.dp).background(Color(0xFFEAEAE6)))
+            }
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.64f)
+                .background(palette.card, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
+                .padding(start = 15.dp, end = 11.dp, top = 9.dp, bottom = 13.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    category,
+                    Modifier.weight(1f),
+                    color = palette.ink,
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Box {
+                    IconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp)) {
+                        Icon(Icons.Rounded.MoreHoriz, "Collection options", tint = palette.muted)
                     }
+                    DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
+                        DropdownMenuItem(
+                            text = { Text(if (isPinned) "Unpin from Home" else "Pin to Home") },
+                            leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
+                            onClick = onTogglePin
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Open collection") },
+                            leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
+                            onClick = onOpen
+                        )
+                    }
+                }
+            }
+            Text("Prompt collection", color = palette.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Spacer(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(Icons.Rounded.FolderOpen, null, tint = palette.muted, modifier = Modifier.size(17.dp))
+                Text(
+                    "$promptCount ${if (promptCount == 1) "Prompt" else "Prompts"}",
+                    color = palette.muted,
+                    style = MaterialTheme.typography.labelMedium,
+                    maxLines = 1
+                )
+                if (isPinned) {
+                    Spacer(Modifier.weight(1f))
+                    Icon(Icons.Rounded.PushPin, "Pinned to Home", tint = palette.accent, modifier = Modifier.size(15.dp))
                 }
             }
         }
