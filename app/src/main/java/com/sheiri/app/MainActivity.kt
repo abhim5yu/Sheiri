@@ -130,6 +130,7 @@ fun SheiriApp() {
     val context = LocalContext.current
     var prompts by remember { mutableStateOf(loadPrompts(context)) }
     var pinnedCollections by remember { mutableStateOf(context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getStringSet("pinned_collections", emptySet())?.toSet() ?: emptySet()) }
+    var collectionPreset by remember { mutableIntStateOf(context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getInt("collection_preset", 0).coerceIn(0, 9)) }
     var viewingPrompt by remember { mutableStateOf<Prompt?>(null) }
     var search by remember { mutableStateOf("") }
     var homeCategory by remember { mutableStateOf("All") }
@@ -262,6 +263,7 @@ fun SheiriApp() {
                         )
                         "Collections" -> CollectionsScreen(
                             prompts = prompts,
+                            collectionPreset = collectionPreset,
                             pinnedCollections = pinnedCollections,
                             onToggleCollectionPin = { category ->
                                 pinnedCollections = if (category in pinnedCollections) pinnedCollections - category else pinnedCollections + category
@@ -276,7 +278,7 @@ fun SheiriApp() {
                                 page = "Home"
                             }
                         )
-                        else -> SettingsScreen(prompts = prompts, onImport = { imported -> prompts = mergeImportedPrompts(prompts, imported) })
+                        else -> SettingsScreen(prompts = prompts, collectionPreset = collectionPreset, onCollectionPresetChange = { selected -> collectionPreset = selected; context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).edit().putInt("collection_preset", selected).apply() }, onImport = { imported -> prompts = mergeImportedPrompts(prompts, imported) })
                     }
                 }
             }
@@ -834,8 +836,15 @@ private fun editorFieldColors() = TextFieldDefaults.colors(
 )
 
 @Composable
+private val collectionPresetNames = listOf(
+    "Work files", "Memories", "Scenic", "Workflow", "Pocket",
+    "Collage", "Editorial", "Aurora", "Film", "Layered"
+)
+
+@Composable
 private fun CollectionsScreen(
     prompts: List<Prompt>,
+    collectionPreset: Int,
     pinnedCollections: Set<String>,
     onToggleCollectionPin: (String) -> Unit,
     onCopy: (Prompt) -> Unit,
@@ -843,7 +852,6 @@ private fun CollectionsScreen(
     onEdit: (Prompt) -> Unit,
     onFilter: (String) -> Unit
 ) {
-    var expandedCategories by remember { mutableStateOf(setOf<String>()) }
     var menuCategory by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     val palette = LocalSheiriPalette.current
@@ -881,6 +889,8 @@ private fun CollectionsScreen(
                     CollectionCoverCard(
                         category = category,
                         promptCount = items.size,
+                        coverImages = items.flatMap { it.images }.distinct().take(3),
+                        preset = collectionPreset,
                         isPinned = isPinned,
                         menuExpanded = menuCategory == category,
                         onCardClick = { onFilter(category) },
@@ -899,6 +909,8 @@ private fun CollectionsScreen(
 private fun CollectionCoverCard(
     category: String,
     promptCount: Int,
+    coverImages: List<Uri>,
+    preset: Int,
     isPinned: Boolean,
     menuExpanded: Boolean,
     onCardClick: () -> Unit,
@@ -908,99 +920,263 @@ private fun CollectionCoverCard(
     onOpen: () -> Unit
 ) {
     val palette = LocalSheiriPalette.current
-    val colors = when ((category.hashCode() and Int.MAX_VALUE) % 4) {
+    val colors = when ((category.hashCode() and Int.MAX_VALUE) % 5) {
         0 -> listOf(Color(0xFF78BCEB), Color(0xFF315EDB), Color(0xFF20B8D2))
-        1 -> listOf(Color(0xFFFF5550), Color(0xFFEB1749), Color(0xFFFFA0A6))
+        1 -> listOf(Color(0xFFFF6557), Color(0xFFEB1749), Color(0xFFFFA0A6))
         2 -> listOf(Color(0xFF9B8BEF), Color(0xFF5545B8), Color(0xFFDF9DDB))
-        else -> listOf(Color(0xFF61C8A7), Color(0xFF237E83), Color(0xFFB4D96F))
+        3 -> listOf(Color(0xFF61C8A7), Color(0xFF237E83), Color(0xFFB4D96F))
+        else -> listOf(Color(0xFFFFC36F), Color(0xFFE97848), Color(0xFFDB536D))
     }
     Box(
-        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(25.dp))
+        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(26.dp))
             .background(palette.card).clickable(onClick = onCardClick)
     ) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(.57f).background(Brush.linearGradient(colors))) {
-            // Layered paper artwork, drawn as lightweight native Compose shapes.
-            Box(
-                Modifier.align(Alignment.Center).offset(x = (-31).dp, y = 13.dp)
-                    .rotate(-8f).size(width = 86.dp, height = 105.dp)
-                    .clip(RoundedCornerShape(9.dp)).background(Color(0xFFF5F5F2))
-            )
-            Box(
-                Modifier.align(Alignment.Center).offset(x = 22.dp, y = 12.dp)
-                    .rotate(8f).size(width = 86.dp, height = 105.dp)
-                    .clip(RoundedCornerShape(9.dp)).background(Color(0xFFF9F9F6))
-            )
-            Column(
-                Modifier.align(Alignment.Center).offset(y = 18.dp)
-                    .rotate(-2f).size(width = 100.dp, height = 112.dp)
-                    .clip(RoundedCornerShape(9.dp)).background(Color(0xFFFFFEFC))
-                    .padding(horizontal = 13.dp, vertical = 15.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        when (preset.coerceIn(0, 9)) {
+            0 -> WorkFilesArtwork(category, promptCount, colors, palette)
+            1 -> MemoriesArtwork(category, promptCount, coverImages, colors, palette)
+            2 -> ScenicArtwork(category, promptCount, coverImages, colors, palette)
+            3 -> WorkflowArtwork(category, promptCount, coverImages, colors, palette)
+            4 -> PocketArtwork(category, promptCount, colors, palette)
+            5 -> CollageArtwork(category, promptCount, coverImages, colors, palette)
+            6 -> EditorialArtwork(category, promptCount, coverImages, colors, palette)
+            7 -> AuroraArtwork(category, promptCount, colors, palette)
+            8 -> FilmArtwork(category, promptCount, coverImages, colors, palette)
+            else -> LayeredArtwork(category, promptCount, colors, palette)
+        }
+        if (isPinned) {
+            Surface(
+                Modifier.align(Alignment.TopStart).padding(9.dp),
+                shape = CircleShape, color = Color.Black.copy(alpha = .48f)
             ) {
-                repeat(4) { index ->
-                    Box(
-                        Modifier.fillMaxWidth(if (index == 1) .68f else .92f)
-                            .height(2.dp).clip(CircleShape).background(Color(0xFFE4E4E0))
-                    )
-                }
-                Spacer(Modifier.weight(1f))
-                Box(Modifier.fillMaxWidth(.58f).height(2.dp).background(Color(0xFFEAEAE6)))
+                Icon(Icons.Rounded.PushPin, "Pinned to Home", tint = Color.White, modifier = Modifier.padding(7.dp).size(14.dp))
             }
         }
-        Column(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.64f)
-                .background(palette.card, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                .padding(start = 15.dp, end = 11.dp, top = 9.dp, bottom = 13.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    category,
-                    Modifier.weight(1f),
-                    color = palette.ink,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Box {
-                    IconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp)) {
-                        Icon(Icons.Rounded.MoreHoriz, "Collection options", tint = palette.muted)
-                    }
-                    DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
-                        DropdownMenuItem(
-                            text = { Text(if (isPinned) "Unpin from Home" else "Pin to Home") },
-                            leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
-                            onClick = onTogglePin
-                        )
-                        DropdownMenuItem(
-                            text = { Text("Open collection") },
-                            leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
-                            onClick = onOpen
-                        )
-                    }
-                }
+        Box(Modifier.align(Alignment.TopEnd).padding(5.dp)) {
+            IconButton(onClick = onMenuClick, modifier = Modifier.size(40.dp)) {
+                Icon(Icons.Rounded.MoreHoriz, "Collection options", tint = if (preset in listOf(1, 2, 3, 6, 8)) Color.White else palette.ink)
             }
-            Text("Prompt collection", color = palette.muted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
-            Spacer(Modifier.weight(1f))
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Icon(Icons.Rounded.FolderOpen, null, tint = palette.muted, modifier = Modifier.size(17.dp))
-                Text(
-                    "$promptCount ${if (promptCount == 1) "Prompt" else "Prompts"}",
-                    color = palette.muted,
-                    style = MaterialTheme.typography.labelMedium,
-                    maxLines = 1
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = onMenuDismiss) {
+                DropdownMenuItem(
+                    text = { Text(if (isPinned) "Unpin from Home" else "Pin to Home") },
+                    leadingIcon = { Icon(Icons.Rounded.PushPin, null) },
+                    onClick = onTogglePin
                 )
-                if (isPinned) {
-                    Spacer(Modifier.weight(1f))
-                    Icon(Icons.Rounded.PushPin, "Pinned to Home", tint = palette.accent, modifier = Modifier.size(15.dp))
-                }
+                DropdownMenuItem(
+                    text = { Text("Open collection") },
+                    leadingIcon = { Icon(Icons.Rounded.FolderOpen, null) },
+                    onClick = onOpen
+                )
             }
         }
     }
 }
 
 @Composable
-private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Unit, modifier: Modifier = Modifier) {
+private fun CollectionMeta(title: String, count: Int, palette: SheiriPalette, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(title, color = palette.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(3.dp))
+        Text("$count ${if (count == 1) "Prompt" else "Prompts"}", color = palette.muted, style = MaterialTheme.typography.labelMedium)
+    }
+}
+
+@Composable
+private fun WorkFilesArtwork(title: String, count: Int, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(p.card)) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.59f).background(Brush.linearGradient(colors))) {
+            repeat(3) { i ->
+                Box(Modifier.align(Alignment.Center).offset(x = ((i - 1) * 23).dp, y = 15.dp)
+                    .rotate((i - 1) * 8f).size(width = 78.dp, height = 95.dp)
+                    .clip(RoundedCornerShape(9.dp)).background(Color(0xFFFFFEFA))) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                        repeat(4) { Box(Modifier.fillMaxWidth(if (it == 1) .65f else .9f).height(2.dp).background(Color(0xFFE4E3DF))) }
+                    }
+                }
+            }
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.57f)
+            .background(p.card, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).padding(14.dp)) {
+            CollectionMeta(title, count, p)
+            Spacer(Modifier.weight(1f))
+            Text("NOTES & MORE", color = p.muted, style = MaterialTheme.typography.labelSmall, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified)
+        }
+    }
+}
+
+@Composable
+private fun MemoriesArtwork(title: String, count: Int, images: List<Uri>, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF111111)).padding(15.dp)) {
+        Column {
+            Text("MEMORIES", color = Color.LightGray, style = MaterialTheme.typography.labelLarge, letterSpacing = androidx.compose.ui.unit.TextUnit.Unspecified)
+            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("YOUR COLLECTION", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+        }
+        Box(Modifier.align(Alignment.BottomEnd).fillMaxWidth(.57f).fillMaxHeight(.58f).rotate(5f)
+            .clip(RoundedCornerShape(13.dp)).background(Brush.linearGradient(colors))) {
+            images.getOrNull(0)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        }
+        Box(Modifier.align(Alignment.BottomCenter).offset(x = (-34).dp, y = 8.dp).fillMaxWidth(.42f).fillMaxHeight(.42f)
+            .rotate(-9f).clip(RoundedCornerShape(12.dp)).background(colors.first())) {
+            images.getOrNull(1)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        }
+        Text("$count ITEMS", Modifier.align(Alignment.BottomStart), color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun ScenicArtwork(title: String, count: Int, images: List<Uri>, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(colors))) {
+        images.firstOrNull()?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .86f)))))
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(15.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("COLLECTION", color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.labelSmall)
+            Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count PROMPTS", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun WorkflowArtwork(title: String, count: Int, images: List<Uri>, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(p.card)) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.58f).background(Brush.linearGradient(colors))) {
+            images.firstOrNull()?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.56f)
+            .background(p.card, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).padding(13.dp)) {
+            Text("ACTIVE COLLECTION", color = p.muted, style = MaterialTheme.typography.labelSmall)
+            Text(title, color = p.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(5.dp))
+            Text("A space for your saved prompts.", color = p.muted, style = MaterialTheme.typography.labelSmall, maxLines = 2)
+            Spacer(Modifier.weight(1f))
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(3) { Surface(shape = CircleShape, color = p.chip) { Text(listOf("Saved", "Ideas", "More")[it], Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = p.muted, style = MaterialTheme.typography.labelSmall) } }
+                Spacer(Modifier.weight(1f))
+                Text("$count", color = p.ink, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun PocketArtwork(title: String, count: Int, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(listOf(Color(0xFFEDF1D9), Color(0xFFD8E0CE))))) {
+        Box(Modifier.align(Alignment.Center).fillMaxWidth(.82f).fillMaxHeight(.78f).clip(RoundedCornerShape(28.dp))
+            .background(Color(0xFF183018))) {
+            repeat(3) { i ->
+                Box(Modifier.align(Alignment.TopCenter).offset(y = (i * 15 - 25).dp).fillMaxWidth(.72f).height(72.dp)
+                    .clip(RoundedCornerShape(12.dp)).background(colors[(i + 1) % colors.size]))
+            }
+            Column(Modifier.fillMaxSize().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Spacer(Modifier.height(35.dp))
+                Text("✳ ✳ ✳", color = Color.White.copy(alpha = .65f), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(8.dp))
+                Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text("$count saved", color = Color.White.copy(alpha = .65f), style = MaterialTheme.typography.labelSmall)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollageArtwork(title: String, count: Int, images: List<Uri>, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(p.canvas)) {
+        repeat(3) { i ->
+            Box(Modifier.align(Alignment.Center).offset(x = ((i - 1) * 33).dp, y = (-10 + (i % 2) * 10).dp)
+                .rotate((i - 1) * 10f).fillMaxWidth(.59f).fillMaxHeight(.67f)
+                .clip(RoundedCornerShape(17.dp)).background(colors[i])) {
+                images.getOrNull(i)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+            }
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(p.card.copy(alpha = .96f),
+            RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(13.dp)) {
+            Text(title, color = p.ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count prompts", color = p.muted, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun EditorialArtwork(title: String, count: Int, images: List<Uri>, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(Color(0xFFF4F1E8))) {
+        Column(Modifier.fillMaxWidth().padding(15.dp)) {
+            Text("SHEIRI / COLLECTION", color = Color(0xFF6C6A61), style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.height(7.dp))
+            Text(title, color = Color(0xFF171714), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium,
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.48f)
+            .background(Brush.linearGradient(colors))) {
+            images.firstOrNull()?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+        }
+        Text("$count SAVED PROMPTS", Modifier.align(Alignment.BottomStart).padding(12.dp)
+            .background(Color(0xDD171714), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+            color = Color.White, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+@Composable
+private fun AuroraArtwork(title: String, count: Int, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(Brush.linearGradient(colors))) {
+        repeat(4) { i ->
+            Box(Modifier.align(Alignment.Center).offset(x = ((i - 1) * 13).dp, y = ((i - 1) * 12).dp)
+                .fillMaxWidth(.72f).fillMaxHeight(.62f).rotate((i - 1) * 4f)
+                .clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = .16f + i * .06f)))
+        }
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(15.dp)) {
+            Text("COLLECTION", color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.labelSmall)
+            Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count prompts", color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun FilmArtwork(title: String, count: Int, images: List<Uri>, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(Color(0xFF171717)).padding(10.dp)) {
+        Column(Modifier.fillMaxSize()) {
+            Text("S H E I R I   /   F I L E", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+            Spacer(Modifier.height(8.dp))
+            Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(3) { i ->
+                    Box(Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(8.dp)).background(colors[i])) {
+                        images.getOrNull(i)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                    }
+                }
+            }
+            Spacer(Modifier.height(9.dp))
+            Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count FRAMES / PROMPTS", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun LayeredArtwork(title: String, count: Int, colors: List<Color>, p: SheiriPalette) {
+    Box(Modifier.fillMaxSize().background(p.canvas)) {
+        repeat(3) { i ->
+            Box(Modifier.align(Alignment.Center).offset(x = ((i - 1) * 7).dp, y = ((i - 1) * 12).dp)
+                .fillMaxWidth(.76f).fillMaxHeight(.72f).rotate((i - 1) * 3f)
+                .clip(RoundedCornerShape(19.dp)).background(colors[i]))
+        }
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(p.card.copy(alpha = .97f),
+            RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).padding(14.dp)) {
+            Text(title, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("$count saved prompts", color = p.muted, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(prompts: List<Prompt>, collectionPreset: Int, onCollectionPresetChange: (Int) -> Unit, onImport: (List<Prompt>) -> Unit, modifier: Modifier = Modifier) {
     var status by remember { mutableStateOf("Check whether a new version is available.") }
     var checking by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -1031,6 +1207,65 @@ private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Un
                 SummaryMetric("Prompts", prompts.size.toString())
                 SummaryMetric("Categories", categories.toString())
                 SummaryMetric("Images", imageCount.toString())
+            }
+        }
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            colors = CardDefaults.cardColors(containerColor = LocalSheiriPalette.current.card)
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Collection appearance", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Ink)
+                        Text("Choose a folder cover style. Applies to every collection.", color = Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Surface(shape = CircleShape, color = LocalSheiriPalette.current.chipSelected) {
+                        Text("10 styles", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = Ink, style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.height(340.dp),
+                    userScrollEnabled = true,
+                    horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    items(10) { index ->
+                        val selected = collectionPreset == index
+                        Row(
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+                                .background(if (selected) LocalSheiriPalette.current.chipSelected else LocalSheiriPalette.current.fieldFill)
+                                .clickable { onCollectionPresetChange(index) }.padding(9.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(10.dp))
+                                .background(Brush.linearGradient(when(index % 4) {
+                                    0 -> listOf(Color(0xFF75B8EA), Color(0xFF345BD0))
+                                    1 -> listOf(Color(0xFF171717), Color(0xFF454545))
+                                    2 -> listOf(Color(0xFFFF9B70), Color(0xFFD84B48))
+                                    else -> listOf(Color(0xFF8FC6A7), Color(0xFF245B45))
+                                })), contentAlignment = Alignment.Center) {
+                                Icon(when(index) {
+                                    0 -> Icons.Rounded.Description
+                                    1 -> Icons.Rounded.Collections
+                                    2 -> Icons.Rounded.Landscape
+                                    3 -> Icons.Rounded.Dashboard
+                                    4 -> Icons.Rounded.AccountBalanceWallet
+                                    5 -> Icons.Rounded.PhotoLibrary
+                                    6 -> Icons.Rounded.Article
+                                    7 -> Icons.Rounded.Layers
+                                    8 -> Icons.Rounded.Movie
+                                    else -> Icons.Rounded.FolderCopy
+                                }, null, tint = Color.White, modifier = Modifier.size(21.dp))
+                            }
+                            Spacer(Modifier.width(8.dp))
+                            Text(collectionPresetNames[index], Modifier.weight(1f), color = Ink,
+                                style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = Accent, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
             }
         }
         Card(
