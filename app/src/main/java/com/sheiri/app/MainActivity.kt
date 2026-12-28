@@ -94,7 +94,7 @@ private val DarkPalette = SheiriPalette(
     Color(0xFF12100E), Color(0xFFF7EEE7), Color(0xFFFFB58F), Color(0xFF251B16), Color(0xFFBDB2A7),
     Color(0xFF28231F), Color(0xFF211D19), Color(0xFF49372D),
     Color(0xFF25211D), Color(0xFF211D19), Color(0xFF2D2722),
-    Color(0xFF484B32), Color(0xFF514033), Color(0xFF403832)
+    Color(0xFF342D27), Color(0xFF514033), Color(0xFF403832)
 )
 private val LocalSheiriPalette = compositionLocalOf { LightPalette }
 private val Canvas: Color @Composable get() = LocalSheiriPalette.current.canvas
