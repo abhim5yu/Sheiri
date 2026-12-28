@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Base64
+import android.util.AtomicFile
 import java.io.File
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -142,7 +143,12 @@ fun SheiriApp() {
     var editorCategory by remember { mutableStateOf("Writing") }
     var editingPrompt by remember { mutableStateOf<Prompt?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(prompts) { savePrompts(context, prompts) }
+    LaunchedEffect(prompts) {
+        val saveResult = runCatching { withContext(Dispatchers.IO) { savePrompts(context, prompts) } }
+        if (saveResult.isFailure) {
+            snackbarHostState.showSnackbar("Couldn't save your prompts. Check available device storage.")
+        }
+    }
     LaunchedEffect(collectionNames, prompts) {
         collectionNames = collectionNames + prompts.map { it.category }
         preferences.edit().putStringSet("collections", collectionNames).apply()
@@ -325,25 +331,73 @@ fun SheiriApp() {
     }
 }
 
-private fun loadPrompts(context: Context): List<Prompt> = runCatching {
-    val data = context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getString("prompts", "[]")!!
-    val array = org.json.JSONArray(data)
-    (0 until array.length()).map { i ->
-        val p = array.getJSONObject(i)
-        Prompt(p.getLong("id"), p.optString("title"), p.getString("text"), p.optString("category", "Writing"),
-            (0 until p.optJSONArray("images").orEmptyLength()).map { Uri.parse(p.getJSONArray("images").getString(it)) },
-            p.optBoolean("isPinned", false))
+private fun loadPrompts(context: Context): List<Prompt> {
+    val file = File(context.filesDir, "prompts.json")
+    val atomicFile = AtomicFile(file)
+    val legacyData = context.getSharedPreferences("sheiri", Context.MODE_PRIVATE)
+        .getString("prompts", "[]") ?: "[]"
+    val storedData = runCatching {
+        atomicFile.openRead().bufferedReader(Charsets.UTF_8).use { it.readText() }
+    }.getOrNull()
+
+    fun decode(data: String): List<Prompt> = runCatching {
+        val array = org.json.JSONArray(data)
+        (0 until array.length()).map { index ->
+            val prompt = array.getJSONObject(index)
+            Prompt(
+                prompt.getLong("id"),
+                prompt.optString("title"),
+                prompt.getString("text"),
+                prompt.optString("category", "Writing"),
+                (0 until prompt.optJSONArray("images").orEmptyLength()).map { imageIndex ->
+                    Uri.parse(prompt.getJSONArray("images").getString(imageIndex))
+                },
+                prompt.optBoolean("isPinned", false)
+            )
+        }
+    }.getOrNull() ?: emptyList()
+
+    if (storedData != null) {
+        val restored = decode(storedData)
+        if (restored.isNotEmpty() || storedData.trim() == "[]") return restored
     }
-}.getOrDefault(emptyList())
+
+    val legacyPrompts = decode(legacyData)
+    if (!file.exists() && (legacyPrompts.isNotEmpty() || legacyData.trim() == "[]")) {
+        runCatching { savePrompts(context, legacyPrompts) }
+    }
+    return legacyPrompts
+}
 
 private fun org.json.JSONArray?.orEmptyLength() = this?.length() ?: 0
 
 private fun savePrompts(context: Context, prompts: List<Prompt>) {
-    val data = org.json.JSONArray().apply { prompts.forEach { p ->
-        put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category)
-            .put("images", org.json.JSONArray(p.images.map(Uri::toString))).put("isPinned", p.isPinned))
-    } }
-    context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).edit().putString("prompts", data.toString()).apply()
+    val data = org.json.JSONArray().apply {
+        prompts.forEach { prompt ->
+            put(
+                JSONObject()
+                    .put("id", prompt.id)
+                    .put("title", prompt.title)
+                    .put("text", prompt.text)
+                    .put("category", prompt.category)
+                    .put("images", org.json.JSONArray(prompt.images.map(Uri::toString)))
+                    .put("isPinned", prompt.isPinned)
+            )
+        }
+    }.toString()
+
+    val atomicFile = AtomicFile(File(context.filesDir, "prompts.json"))
+    var output: java.io.FileOutputStream? = null
+    try {
+        output = atomicFile.startWrite()
+        output.write(data.toByteArray(Charsets.UTF_8))
+        output.fd.sync()
+        atomicFile.finishWrite(output)
+        output = null
+    } catch (error: Exception) {
+        output?.let { atomicFile.failWrite(it) }
+        throw error
+    }
 }
 
 private fun encodePrompts(context: Context, prompts: List<Prompt>) = org.json.JSONArray().apply {
@@ -524,7 +578,7 @@ private fun HomeScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Fixed(1),
+                columns = GridCells.Adaptive(minSize = 320.dp),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 10.dp, bottom = 108.dp),
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
@@ -875,7 +929,7 @@ private fun CollectionsScreen(
         val matchingNames = collectionNames.filter { it.contains(search, true) }.toSortedSet(String.CASE_INSENSITIVE_ORDER)
         matchingNames.associateWith { category ->
             prompts.filter { it.category.equals(category, ignoreCase = true) &&
-                (search.isBlank() || it.title.contains(search, true) || category.contains(search, true)) }
+                (search.isBlank() || it.title.contains(search, true) || it.text.contains(search, true) || category.contains(search, true)) }
         }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp)) {
