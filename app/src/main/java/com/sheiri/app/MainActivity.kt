@@ -429,7 +429,7 @@ private fun HomeScreen(
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Ink)
-            IconButton(onClick = onSettingsClick, modifier = Modifier.size(46.dp).background(palette.searchFill, CircleShape)) {
+            IconButton(onClick = onSettingsClick, modifier = Modifier.size(48.dp).background(palette.searchFill, CircleShape)) {
                 Icon(Icons.Rounded.Person, "Settings", tint = palette.accent)
             }
         }
@@ -495,7 +495,7 @@ private fun HomeScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(if (selectedCategory == "All") "Saved prompts" else selectedCategory, style = MaterialTheme.typography.titleMedium, color = Ink, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.weight(1f))
-            Text("${filtered.size} items", color = Muted, style = MaterialTheme.typography.labelSmall)
+            Text("${filtered.size} ${if (filtered.size == 1) "item" else "items"}", color = Muted, style = MaterialTheme.typography.labelSmall)
         }
         if (filtered.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -587,10 +587,10 @@ private fun CopyPill(onCopy: () -> Unit) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         },
         shape = CircleShape, color = fill,
-        modifier = Modifier.widthIn(min = 88.dp),
+        modifier = Modifier.widthIn(min = 104.dp).heightIn(min = 48.dp),
         border = BorderStroke(1.dp, LocalSheiriPalette.current.divider)
     ) {
-        Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             AnimatedContent(targetState = copied, label = "copyLabel") { done ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(if (done) Icons.Rounded.Check else Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp), tint = Ink)
@@ -626,7 +626,7 @@ private fun PromptCard(
                     fontWeight = FontWeight.SemiBold, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (prompt.isPinned) Icon(Icons.Rounded.PushPin, "Pinned", tint = palette.accent, modifier = Modifier.size(17.dp))
                 Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Rounded.MoreVert, "Prompt options", tint = Muted)
                     }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -886,7 +886,7 @@ private fun CollectionsScreen(
                                 }
                                 Spacer(Modifier.weight(1f))
                                 Box {
-                                    IconButton(onClick = { menuCategory = category }, modifier = Modifier.size(32.dp)) {
+                                    IconButton(onClick = { menuCategory = category }, modifier = Modifier.size(48.dp)) {
                                         Icon(Icons.Rounded.MoreVert, "Collection options", tint = Muted)
                                     }
                                     DropdownMenu(expanded = menuCategory == category, onDismissRequest = { menuCategory = null }) {
@@ -903,7 +903,7 @@ private fun CollectionsScreen(
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Surface(color = palette.chip, shape = CircleShape) {
-                                    Text("${items.size} prompts", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = palette.muted, style = MaterialTheme.typography.labelMedium)
+                                    Text("${items.size} ${if (items.size == 1) "prompt" else "prompts"}", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), color = palette.muted, style = MaterialTheme.typography.labelMedium)
                                 }
                                 if (isPinned) {
                                     Spacer(Modifier.weight(1f))
