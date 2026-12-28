@@ -900,7 +900,7 @@ private fun CollectionsScreen(
         OutlinedButton(
             onClick = { newCollectionName = ""; showCreateDialog = true },
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, palette.outline)
+            border = BorderStroke(1.dp, palette.divider)
         ) {
             Icon(Icons.Rounded.CreateNewFolder, contentDescription = null)
             Spacer(Modifier.width(8.dp))
