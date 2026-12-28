@@ -372,6 +372,7 @@ private fun loadPrompts(context: Context): List<Prompt> {
 
 private fun org.json.JSONArray?.orEmptyLength() = this?.length() ?: 0
 
+@Synchronized
 private fun savePrompts(context: Context, prompts: List<Prompt>) {
     val data = org.json.JSONArray().apply {
         prompts.forEach { prompt ->
