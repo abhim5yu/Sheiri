@@ -5,6 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Base64
+import java.io.File
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -272,7 +274,7 @@ fun SheiriApp() {
                                 page = "Home"
                             }
                         )
-                        else -> SettingsScreen(prompts = prompts, onImport = { imported -> prompts = (imported + prompts).distinctBy { it.id } })
+                        else -> SettingsScreen(prompts = prompts, onImport = { imported -> prompts = mergeImportedPrompts(prompts, imported) })
                     }
                 }
             }
@@ -327,17 +329,70 @@ private fun savePrompts(context: Context, prompts: List<Prompt>) {
     context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).edit().putString("prompts", data.toString()).apply()
 }
 
-private fun encodePrompts(prompts: List<Prompt>) = org.json.JSONArray().apply { prompts.forEach { p ->
-    put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category).put("images", org.json.JSONArray(p.images.map(Uri::toString))).put("isPinned", p.isPinned))
-} }.toString(2)
+private fun encodePrompts(context: Context, prompts: List<Prompt>) = org.json.JSONArray().apply {
+    prompts.forEach { p ->
+        val imageData = org.json.JSONArray()
+        p.images.forEach { uri ->
+            val encoded = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { Base64.encodeToString(it.readBytes(), Base64.NO_WRAP) }
+            }.getOrNull()
+            imageData.put(JSONObject().put("uri", uri.toString()).put("data", encoded ?: JSONObject.NULL)
+                .put("mime", context.contentResolver.getType(uri) ?: "image/jpeg"))
+        }
+        put(JSONObject().put("id", p.id).put("title", p.title).put("text", p.text).put("category", p.category)
+            .put("images", org.json.JSONArray(p.images.map(Uri::toString))).put("imageData", imageData)
+            .put("isPinned", p.isPinned))
+    }
+}.toString(2)
 
-private fun decodePrompts(json: String): List<Prompt> {
+private fun decodePrompts(context: Context, json: String): List<Prompt> {
     val array = org.json.JSONArray(json)
     return (0 until array.length()).map { i -> array.getJSONObject(i).let { p ->
+        val restoredImages = mutableListOf<Uri>()
+        val imageData = p.optJSONArray("imageData")
+        if (imageData != null) {
+            for (imageIndex in 0 until imageData.length()) {
+                val image = imageData.optJSONObject(imageIndex) ?: continue
+                val data = image.optString("data")
+                if (data.isNotBlank() && data != "null") {
+                    runCatching {
+                        val bytes = Base64.decode(data, Base64.DEFAULT)
+                        val extension = when (image.optString("mime")) {
+                            "image/png" -> "png"
+                            "image/webp" -> "webp"
+                            else -> "jpg"
+                        }
+                        val target = File(context.filesDir, "restored_images/${System.currentTimeMillis()}_${i}_${imageIndex}.$extension")
+                        target.parentFile?.mkdirs()
+                        target.writeBytes(bytes)
+                        restoredImages += Uri.fromFile(target)
+                    }
+                } else {
+                    image.optString("uri").takeIf(String::isNotBlank)?.let { restoredImages += Uri.parse(it) }
+                }
+            }
+        } else {
+            (0 until p.optJSONArray("images").orEmptyLength()).forEach { imageIndex ->
+                restoredImages += Uri.parse(p.getJSONArray("images").getString(imageIndex))
+            }
+        }
         Prompt(p.optLong("id", System.currentTimeMillis() + i), p.optString("title"), p.getString("text"),
-            p.optString("category", "Writing"), (0 until p.optJSONArray("images").orEmptyLength()).map { Uri.parse(p.getJSONArray("images").getString(it)) },
-            p.optBoolean("isPinned", false))
+            p.optString("category", "Writing"), restoredImages, p.optBoolean("isPinned", false))
     } }
+}
+
+private fun mergeImportedPrompts(existing: List<Prompt>, imported: List<Prompt>): List<Prompt> {
+    val merged = existing.toMutableList()
+    imported.forEach { incoming ->
+        val duplicateContent = merged.any {
+            it.title == incoming.title && it.text == incoming.text && it.category == incoming.category
+        }
+        if (duplicateContent) return@forEach
+        val idCollision = merged.any { it.id == incoming.id }
+        val safePrompt = if (idCollision) incoming.copy(id = generateSequence(System.currentTimeMillis()) { it + 1L }.first { candidate -> merged.none { it.id == candidate } }) else incoming
+        merged += safePrompt
+    }
+    return merged
 }
 
 private fun copyPrompt(context: Context, prompt: Prompt) {
@@ -870,10 +925,10 @@ private fun SettingsScreen(prompts: List<Prompt>, onImport: (List<Prompt>) -> Un
     val scope = rememberCoroutineScope()
     val categories = prompts.map { it.category }.distinct().size
     val exportPicker = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
-        uri?.let { runCatching { context.contentResolver.openOutputStream(it)?.bufferedWriter()?.use { out -> out.write(encodePrompts(prompts)) } } }
+        uri?.let { runCatching { context.contentResolver.openOutputStream(it)?.bufferedWriter()?.use { out -> out.write(encodePrompts(context, prompts)) } } }
     }
     val importPicker = rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
-        uri?.let { selected -> runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { input -> decodePrompts(input.readText()) } ?: error("Could not open backup file") }.onSuccess { imported -> onImport(imported) } }
+        uri?.let { selected -> runCatching { context.contentResolver.openInputStream(selected)?.bufferedReader()?.use { input -> decodePrompts(context, input.readText()) } ?: error("Could not open backup file") }.onSuccess { imported -> onImport(imported) } }
     }
     val imageCount = prompts.sumOf { it.images.size }
     Column(
