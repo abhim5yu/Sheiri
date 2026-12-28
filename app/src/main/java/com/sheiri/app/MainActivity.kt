@@ -129,6 +129,10 @@ fun SheiriApp() {
     var page by remember { mutableStateOf("Home") }
     val context = LocalContext.current
     var prompts by remember { mutableStateOf(loadPrompts(context)) }
+    val preferences = remember { context.getSharedPreferences("sheiri", Context.MODE_PRIVATE) }
+    var collectionNames by remember {
+        mutableStateOf((preferences.getStringSet("collections", emptySet())?.toSet() ?: emptySet()) + prompts.map { it.category })
+    }
     var pinnedCollections by remember { mutableStateOf(context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getStringSet("pinned_collections", emptySet())?.toSet() ?: emptySet()) }
     var collectionPreset by remember { mutableIntStateOf(context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getInt("collection_preset", 0).coerceIn(0, 9)) }
     var viewingPrompt by remember { mutableStateOf<Prompt?>(null) }
@@ -139,6 +143,10 @@ fun SheiriApp() {
     var editingPrompt by remember { mutableStateOf<Prompt?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(prompts) { savePrompts(context, prompts) }
+    LaunchedEffect(collectionNames, prompts) {
+        collectionNames = collectionNames + prompts.map { it.category }
+        preferences.edit().putStringSet("collections", collectionNames).apply()
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val darkMode = isSystemInDarkTheme()
     val palette = if (darkMode) DarkPalette else LightPalette
@@ -263,8 +271,13 @@ fun SheiriApp() {
                         )
                         "Collections" -> CollectionsScreen(
                             prompts = prompts,
+                            collectionNames = collectionNames,
                             collectionPreset = collectionPreset,
                             pinnedCollections = pinnedCollections,
+                            onCreateCollection = { name ->
+                                collectionNames = collectionNames + name
+                                preferences.edit().putStringSet("collections", collectionNames + name).apply()
+                            },
                             onToggleCollectionPin = { category ->
                                 pinnedCollections = if (category in pinnedCollections) pinnedCollections - category else pinnedCollections + category
                                 context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).edit().putStringSet("pinned_collections", pinnedCollections).apply()
@@ -843,8 +856,10 @@ private val collectionPresetNames = listOf(
 @Composable
 private fun CollectionsScreen(
     prompts: List<Prompt>,
+    collectionNames: Set<String>,
     collectionPreset: Int,
     pinnedCollections: Set<String>,
+    onCreateCollection: (String) -> Unit,
     onToggleCollectionPin: (String) -> Unit,
     onCopy: (Prompt) -> Unit,
     onView: (Prompt) -> Unit,
@@ -853,10 +868,15 @@ private fun CollectionsScreen(
 ) {
     var menuCategory by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var newCollectionName by remember { mutableStateOf("") }
     val palette = LocalSheiriPalette.current
-    val groups = remember(prompts, search) {
-        prompts.filter { it.category.contains(search, true) || it.title.contains(search, true) }
-            .groupBy { it.category }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+    val groups = remember(prompts, collectionNames, search) {
+        val matchingNames = collectionNames.filter { it.contains(search, true) }.toSortedSet(String.CASE_INSENSITIVE_ORDER)
+        matchingNames.associateWith { category ->
+            prompts.filter { it.category.equals(category, ignoreCase = true) &&
+                (search.isBlank() || it.title.contains(search, true) || category.contains(search, true)) }
+        }
     }
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp)) {
         Text("sheiri", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = Ink)
@@ -876,7 +896,17 @@ private fun CollectionsScreen(
             colors = TextFieldDefaults.colors(unfocusedContainerColor = palette.searchFill, focusedContainerColor = palette.searchFill,
                 disabledContainerColor = palette.searchFill, focusedIndicatorColor = Color.Transparent,
                 unfocusedIndicatorColor = Color.Transparent, disabledIndicatorColor = Color.Transparent))
-        Spacer(Modifier.height(18.dp))
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(
+            onClick = { newCollectionName = ""; showCreateDialog = true },
+            shape = RoundedCornerShape(16.dp),
+            border = BorderStroke(1.dp, palette.outline)
+        ) {
+            Icon(Icons.Rounded.CreateNewFolder, contentDescription = null)
+            Spacer(Modifier.width(8.dp))
+            Text("New collection")
+        }
+        Spacer(Modifier.height(12.dp))
         if (groups.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("Your collections will appear here", color = Muted) }
         } else {
@@ -901,6 +931,32 @@ private fun CollectionsScreen(
                 }
             }
         }
+    }
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text("New collection") },
+            text = {
+                OutlinedTextField(
+                    value = newCollectionName,
+                    onValueChange = { newCollectionName = it },
+                    label = { Text("Collection name") },
+                    singleLine = true
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val name = newCollectionName.trim()
+                    if (name.isNotEmpty() && collectionNames.none { it.equals(name, true) }) {
+                        onCreateCollection(name)
+                        showCreateDialog = false
+                    }
+                }, enabled = newCollectionName.isNotBlank() && collectionNames.none { it.equals(newCollectionName.trim(), true) }) {
+                    Text("Create")
+                }
+            },
+            dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text("Cancel") } }
+        )
     }
 }
 
