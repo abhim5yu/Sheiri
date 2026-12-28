@@ -143,6 +143,7 @@ fun SheiriApp() {
     var editorCategory by remember { mutableStateOf("Writing") }
     var editingPrompt by remember { mutableStateOf<Prompt?>(null) }
     val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
     LaunchedEffect(prompts) {
         val saveResult = runCatching { withContext(Dispatchers.IO) { savePrompts(context, prompts) } }
         if (saveResult.isFailure) {
@@ -153,7 +154,6 @@ fun SheiriApp() {
         collectionNames = collectionNames + prompts.map { it.category }
         preferences.edit().putStringSet("collections", collectionNames).apply()
     }
-    val snackbarHostState = remember { SnackbarHostState() }
     val darkMode = isSystemInDarkTheme()
     val palette = if (darkMode) DarkPalette else LightPalette
 
