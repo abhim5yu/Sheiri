@@ -2,7 +2,6 @@ name: Publish Android release
 
 on:
   push:
-    branches: [main]
     tags: ['v*']
   workflow_dispatch:
 
@@ -94,6 +93,6 @@ jobs:
           name: ${{ steps.meta.outputs.name }}
           target_commitish: ${{ github.sha }}
           generate_release_notes: true
-          prerelease: false
+          prerelease: ${{ github.ref_type != 'tag' }}
           fail_on_unmatched_files: true
           files: app/build/outputs/apk/release/*.apk
