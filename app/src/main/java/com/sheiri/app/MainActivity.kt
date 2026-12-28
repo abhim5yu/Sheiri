@@ -736,7 +736,7 @@ private fun PromptEditor(
                 Spacer(Modifier.width(8.dp))
                 Button(
                     onClick = {
-                        onSave(Prompt(initialPrompt?.id ?: System.currentTimeMillis(), title.trim().ifBlank { text.trim().lineSequence().first().take(40).ifBlank { "Untitled prompt" } }, text.trim(), category, images))
+                        onSave(Prompt(initialPrompt?.id ?: System.currentTimeMillis(), title.trim().ifBlank { text.trim().lineSequence().first().take(40).ifBlank { "Untitled prompt" } }, text.trim(), category, images, initialPrompt?.isPinned ?: false))
                     },
                     enabled = canSave, shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = saveFill, contentColor = selectedText,
