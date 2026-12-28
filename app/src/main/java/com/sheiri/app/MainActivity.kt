@@ -437,7 +437,7 @@ private fun HomeScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Your prompt library", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold, color = Ink)
             Surface(color = palette.chipSelected, shape = CircleShape) {
-                Text("${prompts.size} prompts", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = palette.accent, style = MaterialTheme.typography.labelLarge)
+                Text("${prompts.size} ${if (prompts.size == 1) "prompt" else "prompts"}", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = palette.accent, style = MaterialTheme.typography.labelLarge)
             }
         }
         Spacer(Modifier.height(18.dp))
@@ -485,7 +485,7 @@ private fun HomeScreen(
                         Column(Modifier.width(145.dp).padding(13.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Icon(Icons.Rounded.Folder, null, tint = palette.accent)
                             Text(category, color = Ink, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text("${items.size} prompts", color = Muted, style = MaterialTheme.typography.labelMedium)
+                            Text("${items.size} ${if (items.size == 1) "prompt" else "prompts"}", color = Muted, style = MaterialTheme.typography.labelMedium)
                         }
                     }
                 }
@@ -508,7 +508,7 @@ private fun HomeScreen(
             }
         } else {
             LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 158.dp),
+                columns = GridCells.Fixed(1),
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(top = 10.dp, bottom = 108.dp),
                 horizontalArrangement = Arrangement.spacedBy(11.dp),
@@ -587,13 +587,14 @@ private fun CopyPill(onCopy: () -> Unit) {
             haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         },
         shape = CircleShape, color = fill,
+        modifier = Modifier.widthIn(min = 88.dp),
         border = BorderStroke(1.dp, LocalSheiriPalette.current.divider)
     ) {
         Row(Modifier.padding(horizontal = 13.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AnimatedContent(targetState = copied, label = "copyLabel") { done ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(if (done) Icons.Rounded.Check else Icons.Rounded.ContentCopy, null, modifier = Modifier.size(16.dp), tint = Ink)
-                    Text(if (done) "Copied ✓" else "Copy", color = Ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
+                    Text(if (done) "Copied" else "Copy", color = Ink, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
                 }
             }
         }
@@ -657,7 +658,7 @@ private fun PromptCard(
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(color = palette.chip, shape = RoundedCornerShape(9.dp)) {
+                Surface(color = palette.chipSelected, shape = RoundedCornerShape(9.dp)) {
                     Text(prompt.category.lowercase(), Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                         style = MaterialTheme.typography.labelMedium, color = palette.ink)
                 }
@@ -855,7 +856,7 @@ private fun CollectionsScreen(
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("Collections", modifier = Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, color = Ink)
             Surface(color = palette.chipSelected, shape = CircleShape) {
-                Text("${groups.size} collections", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = palette.accent, style = MaterialTheme.typography.labelLarge)
+                Text("${groups.size} ${if (groups.size == 1) "collection" else "collections"}", Modifier.padding(horizontal = 13.dp, vertical = 8.dp), color = palette.accent, style = MaterialTheme.typography.labelLarge)
             }
         }
         Spacer(Modifier.height(18.dp))
