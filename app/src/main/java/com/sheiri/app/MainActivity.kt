@@ -55,6 +55,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -127,7 +128,7 @@ private val pageOrder = listOf("Home", "Collections", "Settings")
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SheiriApp() {
-    var page by remember { mutableStateOf("Home") }
+    var page by rememberSaveable { mutableStateOf("Home") }
     val context = LocalContext.current
     var prompts by remember { mutableStateOf(loadPrompts(context)) }
     val preferences = remember { context.getSharedPreferences("sheiri", Context.MODE_PRIVATE) }
@@ -135,12 +136,12 @@ fun SheiriApp() {
         mutableStateOf((preferences.getStringSet("collections", emptySet())?.toSet() ?: emptySet()) + prompts.map { it.category })
     }
     var pinnedCollections by remember { mutableStateOf(context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getStringSet("pinned_collections", emptySet())?.toSet() ?: emptySet()) }
-    var collectionPreset by remember { mutableIntStateOf(context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getInt("collection_preset", 0).coerceIn(0, 9)) }
+    var collectionPreset by rememberSaveable { mutableIntStateOf(context.getSharedPreferences("sheiri", Context.MODE_PRIVATE).getInt("collection_preset", 0).coerceIn(0, 9)) }
     var viewingPrompt by remember { mutableStateOf<Prompt?>(null) }
-    var search by remember { mutableStateOf("") }
-    var homeCategory by remember { mutableStateOf("All") }
-    var showEditor by remember { mutableStateOf(false) }
-    var editorCategory by remember { mutableStateOf("Writing") }
+    var search by rememberSaveable { mutableStateOf("") }
+    var homeCategory by rememberSaveable { mutableStateOf("All") }
+    var showEditor by rememberSaveable { mutableStateOf(false) }
+    var editorCategory by rememberSaveable { mutableStateOf("Writing") }
     var editingPrompt by remember { mutableStateOf<Prompt?>(null) }
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -176,7 +177,7 @@ fun SheiriApp() {
                             val selected = page == item
                             val scale by animateFloatAsState(
                                 if (selected) 1.12f else 1f,
-                                animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
                                 label = "navIconScale"
                             )
                             NavigationBarItem(
@@ -758,11 +759,11 @@ private fun PromptEditor(
     onDismiss: () -> Unit,
     onSave: (Prompt) -> Unit
 ) {
-    var title by remember(initialPrompt?.id) { mutableStateOf(initialPrompt?.title.orEmpty()) }
-    var text by remember(initialPrompt?.id) { mutableStateOf(initialPrompt?.text.orEmpty()) }
-    var category by remember(initialPrompt?.id, initialCategory) { mutableStateOf(initialPrompt?.category ?: initialCategory) }
-    var customCategory by remember { mutableStateOf("") }
-    var showCustomCategory by remember { mutableStateOf(false) }
+    var title by rememberSaveable(initialPrompt?.id) { mutableStateOf(initialPrompt?.title.orEmpty()) }
+    var text by rememberSaveable(initialPrompt?.id) { mutableStateOf(initialPrompt?.text.orEmpty()) }
+    var category by rememberSaveable(initialPrompt?.id, initialCategory) { mutableStateOf(initialPrompt?.category ?: initialCategory) }
+    var customCategory by rememberSaveable { mutableStateOf("") }
+    var showCustomCategory by rememberSaveable { mutableStateOf(false) }
     var images by remember(initialPrompt?.id) { mutableStateOf(initialPrompt?.images ?: emptyList()) }
     val context = LocalContext.current
     val baseCategories = listOf("Writing", "Coding", "Marketing", "Image generation", "Design", "Productivity")
@@ -921,9 +922,9 @@ private fun CollectionsScreen(
     onFilter: (String) -> Unit
 ) {
     var menuCategory by remember { mutableStateOf<String?>(null) }
-    var search by remember { mutableStateOf("") }
-    var showCreateDialog by remember { mutableStateOf(false) }
-    var newCollectionName by remember { mutableStateOf("") }
+    var search by rememberSaveable { mutableStateOf("") }
+    var showCreateDialog by rememberSaveable { mutableStateOf(false) }
+    var newCollectionName by rememberSaveable { mutableStateOf("") }
     val palette = LocalSheiriPalette.current
     val groups = remember(prompts, collectionNames, search) {
         val matchingNames = collectionNames.filter { it.contains(search, true) }.toSortedSet(String.CASE_INSENSITIVE_ORDER)
