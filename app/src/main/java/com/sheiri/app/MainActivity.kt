@@ -447,7 +447,6 @@ private fun HomeScreen(
             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
             trailingIcon = {
                 if (search.isNotEmpty()) IconButton(onClick = { onSearchChange("") }) { Icon(Icons.Rounded.Close, "Clear search") }
-                else Icon(Icons.Rounded.Tune, "Search filters", tint = Muted)
             },
             singleLine = true, shape = CircleShape,
             colors = TextFieldDefaults.colors(
@@ -863,7 +862,7 @@ private fun CollectionsScreen(
         TextField(value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Search collections...", color = Muted) },
             leadingIcon = { Icon(Icons.Rounded.Search, null, tint = Muted) },
-            trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Rounded.Close, "Clear") } else Icon(Icons.Rounded.Tune, null, tint = Muted) },
+            trailingIcon = { if (search.isNotEmpty()) IconButton(onClick = { search = "" }) { Icon(Icons.Rounded.Close, "Clear") } },
             singleLine = true, shape = CircleShape,
             colors = TextFieldDefaults.colors(unfocusedContainerColor = palette.searchFill, focusedContainerColor = palette.searchFill,
                 disabledContainerColor = palette.searchFill, focusedIndicatorColor = Color.Transparent,
