@@ -943,6 +943,19 @@ private fun CollectionCoverCard(
             8 -> FilmArtwork(category, promptCount, coverImages, colors, palette)
             else -> LayeredArtwork(category, promptCount, colors, palette)
         }
+        Surface(
+            modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp),
+            shape = CircleShape,
+            color = Color.Black.copy(alpha = .62f)
+        ) {
+            Text(
+                "$promptCount ${if (promptCount == 1) "prompt" else "prompts"}",
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                color = Color.White,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
         if (isPinned) {
             Surface(
                 Modifier.align(Alignment.TopStart).padding(9.dp),
@@ -976,8 +989,6 @@ private fun CollectionMeta(title: String, count: Int, palette: SheiriPalette, mo
     Column(modifier) {
         Text(title, color = palette.ink, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleMedium,
             maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Spacer(Modifier.height(3.dp))
-        Text("$count ${if (count == 1) "Prompt" else "Prompts"}", color = palette.muted, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -1020,7 +1031,6 @@ private fun MemoriesArtwork(title: String, count: Int, images: List<Uri>, colors
             .rotate(-9f).clip(RoundedCornerShape(12.dp)).background(colors.first())) {
             images.getOrNull(1)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
-        Text("$count ITEMS", Modifier.align(Alignment.BottomStart), color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.labelSmall)
     }
 }
 
@@ -1033,7 +1043,6 @@ private fun ScenicArtwork(title: String, count: Int, images: List<Uri>, colors: 
             Text("COLLECTION", color = Color.White.copy(alpha = .72f), style = MaterialTheme.typography.labelSmall)
             Text(title, color = Color.White, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$count PROMPTS", color = Color.White.copy(alpha = .78f), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1055,7 +1064,6 @@ private fun WorkflowArtwork(title: String, count: Int, images: List<Uri>, colors
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(3) { Surface(shape = CircleShape, color = p.chip) { Text(listOf("Saved", "Ideas", "More")[it], Modifier.padding(horizontal = 7.dp, vertical = 4.dp), color = p.muted, style = MaterialTheme.typography.labelSmall) } }
                 Spacer(Modifier.weight(1f))
-                Text("$count", color = p.ink, fontWeight = FontWeight.Bold)
             }
         }
     }
@@ -1076,7 +1084,6 @@ private fun PocketArtwork(title: String, count: Int, colors: List<Color>, p: She
                 Spacer(Modifier.height(8.dp))
                 Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text("$count saved", color = Color.White.copy(alpha = .65f), style = MaterialTheme.typography.labelSmall)
             }
         }
     }
@@ -1096,7 +1103,6 @@ private fun CollageArtwork(title: String, count: Int, images: List<Uri>, colors:
             RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)).padding(13.dp)) {
             Text(title, color = p.ink, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$count prompts", color = p.muted, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1114,7 +1120,6 @@ private fun EditorialArtwork(title: String, count: Int, images: List<Uri>, color
             .background(Brush.linearGradient(colors))) {
             images.firstOrNull()?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
-        Text("$count SAVED PROMPTS", Modifier.align(Alignment.BottomStart).padding(12.dp)
             .background(Color(0xDD171714), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
             color = Color.White, style = MaterialTheme.typography.labelSmall)
     }
@@ -1132,7 +1137,6 @@ private fun AuroraArtwork(title: String, count: Int, colors: List<Color>, p: She
             Text("COLLECTION", color = Color.White.copy(alpha = .75f), style = MaterialTheme.typography.labelSmall)
             Text(title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$count prompts", color = Color.White.copy(alpha = .8f), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1153,7 +1157,6 @@ private fun FilmArtwork(title: String, count: Int, images: List<Uri>, colors: Li
             Spacer(Modifier.height(9.dp))
             Text(title, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$count FRAMES / PROMPTS", color = Color.LightGray, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
@@ -1170,7 +1173,6 @@ private fun LayeredArtwork(title: String, count: Int, colors: List<Color>, p: Sh
             RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).padding(14.dp)) {
             Text(title, color = p.ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text("$count saved prompts", color = p.muted, style = MaterialTheme.typography.labelSmall)
         }
     }
 }
