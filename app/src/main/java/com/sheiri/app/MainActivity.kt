@@ -1112,15 +1112,14 @@ private fun EditorialArtwork(title: String, count: Int, images: List<Uri>, color
         Column(Modifier.fillMaxWidth().padding(15.dp)) {
             Text("SHEIRI / COLLECTION", color = Color(0xFF6C6A61), style = MaterialTheme.typography.labelSmall)
             Spacer(Modifier.height(7.dp))
-            Text(title, color = Color(0xFF171714), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium,
-                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(title, color = Color(0xFF171714), style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(.48f)
+            .clip(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
             .background(Brush.linearGradient(colors))) {
             images.firstOrNull()?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         }
-            .background(Color(0xDD171714), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
-            color = Color.White, style = MaterialTheme.typography.labelSmall)
     }
 }
 
